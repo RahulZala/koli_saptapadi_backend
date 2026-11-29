@@ -21,6 +21,15 @@ class ProfileController {
     }
   }
 
+  async registerFcmToken(req, res, next) {
+    try {
+      const result = await profileService.registerFcmToken(req.userId, req.body?.fcm_token);
+      return res.status(result.success ? 200 : 400).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async updateBasicDetails(req, res, next) {
     try {
       const result = await profileService.updateBasicDetails(req.userId, req.body);

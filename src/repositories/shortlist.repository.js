@@ -1,6 +1,7 @@
 const pool = require("../config/database");
 const blockRepository = require("./block.repository");
 const privacyRepository = require("./privacy.repository");
+const { PROFILE_PAGE_SIZE } = require("../utils/pagination");
 
 class ShortlistRepository {
   constructor() {
@@ -66,12 +67,12 @@ class ShortlistRepository {
     return (rows || []).map((r) => r.shortlisted_user_id);
   }
 
-  async getShortlistedProfiles(userId, page = 1, limit = 20) {
+  async getShortlistedProfiles(userId, page = 1) {
     await this.ensureTable();
     await blockRepository.ensureTable();
     await privacyRepository.ensureColumns();
-    page = parseInt(page, 10) || 1;
-    limit = parseInt(limit, 10) || 20;
+    page = Math.max(1, parseInt(page, 10) || 1);
+    const limit = PROFILE_PAGE_SIZE;
     const offset = (page - 1) * limit;
 
     const sql = `
@@ -102,13 +103,14 @@ class ShortlistRepository {
           WHERE (b.blocker_id = $1 AND b.blocked_id = u.id)
              OR (b.blocker_id = u.id AND b.blocked_id = $1)
         )
-      ORDER BY s.created_at DESC
+      ORDER BY s.created_at DESC, s.id DESC
       LIMIT $2 OFFSET $3
     `;
 
-    const [rows] = await pool.execute(sql, [userId, limit, offset]);
+    const [rows] = await pool.execute(sql, [userId, limit + 1, offset]);
+    const hasMore = rows.length > limit;
 
-    const profiles = (rows || []).map((row) => {
+    const profiles = (rows || []).slice(0, limit).map((row) => {
       let age = null;
       if (row.dob) {
         const dobDate = new Date(row.dob);
@@ -122,6 +124,7 @@ class ShortlistRepository {
     return {
       page,
       limit,
+      has_more: hasMore,
       total: profiles.length,
       profiles
     };

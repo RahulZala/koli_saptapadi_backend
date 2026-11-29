@@ -2,7 +2,7 @@ const adminNotificationRepository = require("../repositories/admin-notification.
 const notificationService = require("./notification.service");
 
 class AdminNotificationService {
-  async send({ audience, userId, title, message }) {
+  async send({ audience, userId, title, message, imageUrl }) {
     const recipients = await adminNotificationRepository.getActiveRecipients(audience, userId);
     if (audience === "user" && recipients.length === 0) {
       return { success: 0, status: 404, message: "Active user not found" };
@@ -12,7 +12,7 @@ class AdminNotificationService {
     }
 
     const recipientIds = recipients.map((recipient) => recipient.id);
-    await adminNotificationRepository.createAnnouncementNotifications(recipientIds, title, message);
+    await adminNotificationRepository.createAnnouncementNotifications(recipientIds, title, message, imageUrl);
 
     const tokens = [...new Set(recipients.map((recipient) => recipient.fcm_token).filter(Boolean))];
     let pushSent = 0;
@@ -22,7 +22,7 @@ class AdminNotificationService {
       const batch = tokens.slice(i, i + 10);
       const results = await Promise.all(batch.map(async (token) => {
         try {
-          await notificationService.sendFCMPushNotification(token, title, message);
+          await notificationService.sendFCMPushNotification(token, title, message, imageUrl);
           return true;
         } catch (err) {
           console.error(`[admin-notifications] FCM delivery failed: ${err.message}`);

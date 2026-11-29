@@ -1,73 +1,67 @@
 const pool = require("../config/database");
+const crypto = require("crypto");
 
 class ReferralRepository {
   async ensureTable() {
-    try {
-      await pool.query(`
-        ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_code VARCHAR(20) UNIQUE;
-        CREATE TABLE IF NOT EXISTS user_referrals (
-          id SERIAL PRIMARY KEY,
-          referrer_id INT NOT NULL,
-          referred_id INT UNIQUE NOT NULL,
-          referral_code VARCHAR(50) NOT NULL,
-          bonus_credits INT DEFAULT 3,
-          created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-        );
-        CREATE INDEX IF NOT EXISTS idx_referrals_referrer ON user_referrals(referrer_id);
-      `);
-    } catch (err) {
-      console.warn("Notice ensuring user_referrals table:", err.message);
-    }
+    await pool.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_code VARCHAR(20) UNIQUE;
+      CREATE TABLE IF NOT EXISTS user_referrals (
+        id SERIAL PRIMARY KEY,
+        referrer_id INT NOT NULL,
+        referred_id INT UNIQUE NOT NULL,
+        referral_code VARCHAR(50) NOT NULL,
+        bonus_credits INT DEFAULT 3,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_referrals_referrer ON user_referrals(referrer_id);
+    `);
   }
 
   generateRandomCode() {
-    // 6-character random alphanumeric string (avoiding confusing chars 0/O, 1/I)
-    const chars = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-    let randomPart = "";
-    for (let i = 0; i < 6; i++) {
-      randomPart += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return `KOLI${randomPart}`;
+    return `${crypto.randomBytes(8).toString("hex").toUpperCase()}`;
   }
 
   async getUserReferralCode(userId) {
     await this.ensureTable();
-    try {
-      const [rows] = await pool.execute(
-        "SELECT referral_code FROM users WHERE id = $1",
-        [userId]
-      );
-      if (rows && rows.length > 0 && rows[0].referral_code) {
-        return rows[0].referral_code;
-      }
+    const [rows] = await pool.execute(
+      "SELECT referral_code FROM users WHERE id = $1",
+      [userId]
+    );
+    if (!rows.length) {
+      throw new Error(`User ${userId} not found while assigning referral code`);
+    }
 
-      // Generate unique random code (preventing collision)
-      let uniqueCode = "";
-      let isUnique = false;
-      for (let attempt = 0; attempt < 5; attempt++) {
-        uniqueCode = this.generateRandomCode();
-        const [existing] = await pool.execute(
-          "SELECT id FROM users WHERE referral_code = $1",
-          [uniqueCode]
+    if (rows[0].referral_code) {
+      return rows[0].referral_code;
+    }
+
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const code = this.generateRandomCode();
+      try {
+        const [updatedRows] = await pool.execute(
+          "UPDATE users SET referral_code = $1 WHERE id = $2 AND referral_code IS NULL RETURNING referral_code",
+          [code, userId]
         );
-        if (!existing || existing.length === 0) {
-          isUnique = true;
-          break;
+        if (updatedRows.length) {
+          return updatedRows[0].referral_code;
+        }
+
+        const [currentRows] = await pool.execute(
+          "SELECT referral_code FROM users WHERE id = $1",
+          [userId]
+        );
+        if (currentRows.length && currentRows[0].referral_code) {
+          return currentRows[0].referral_code;
+        }
+        throw new Error(`User ${userId} not found while assigning referral code`);
+      } catch (err) {
+        if (err.code !== "23505") {
+          throw err;
         }
       }
-      if (!isUnique) {
-        uniqueCode = `KOLI${userId}${Date.now().toString().slice(-3)}`;
-      }
-
-      await pool.execute(
-        "UPDATE users SET referral_code = $1 WHERE id = $2",
-        [uniqueCode, userId]
-      );
-      return uniqueCode;
-    } catch (err) {
-      console.warn("Notice getting user referral code:", err.message);
-      return this.generateRandomCode();
     }
+
+    throw new Error(`Could not assign a unique referral code to user ${userId}`);
   }
 
   async getReferralSummary(userId) {
@@ -99,10 +93,10 @@ class ReferralRepository {
           [count, rows[0].id]
         );
       } else {
-        // User has no active subscription: create/activate one with 3 send interests valid for 30 days
+        // User has no active subscription: create/activate one with 3 send interests valid for 1 days
         const startDate = new Date().toISOString().split("T")[0];
         const endDateObj = new Date();
-        endDateObj.setDate(endDateObj.getDate() + 30);
+        endDateObj.setDate(endDateObj.getDate() + 1);
         const endDate = endDateObj.toISOString().split("T")[0];
 
         await pool.execute(

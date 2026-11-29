@@ -2,7 +2,9 @@ const express = require("express");
 const jwt = require("jsonwebtoken");
 const env = require("../config/env");
 const adminController = require("../controllers/admin.controller");
+const adminSupportController = require("../controllers/admin-support.controller");
 const adminMasterDataController = require("../controllers/admin-master-data.controller");
+const upload = require("../middleware/upload");
 
 const router = express.Router();
 
@@ -76,7 +78,12 @@ router.patch("/users/:id/kyc", authenticateAdmin, adminController.updateUserKyc)
 router.get("/plans", authenticateAdmin, adminController.getPlans);
 router.patch("/plans/:id", authenticateAdmin, adminController.updatePlan);
 router.get("/reports", authenticateAdmin, adminController.getReports);
+router.get("/support/tickets", authenticateAdmin, adminSupportController.listTickets);
+router.get("/support/tickets/:id", authenticateAdmin, adminSupportController.getTicket);
+router.post("/support/tickets/:id/reply", authenticateAdmin, adminSupportController.reply);
+router.patch("/support/tickets/:id/status", authenticateAdmin, adminSupportController.updateStatus);
 router.post("/notifications/send", authenticateAdmin, adminController.sendNotification);
+router.post("/notifications/image", authenticateAdmin, upload.single("image"), adminController.uploadNotificationImage);
 router.get("/master-data", authenticateAdmin, adminMasterDataController.getMasterData);
 router.post("/master-data/:type", authenticateAdmin, adminMasterDataController.createEntry);
 router.patch("/master-data/:type/:id", authenticateAdmin, adminMasterDataController.updateEntry);

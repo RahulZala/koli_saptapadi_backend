@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const routeAlias = require("./middleware/routeAlias");
 const errorHandler = require("./middleware/errorHandler");
+const { formatDateTimeInTimezone } = require("./utils/dates");
 
 // Import Route Modules
 const authRoutes = require("./routes/auth.routes");
@@ -20,14 +21,30 @@ const profileViewsRoutes = require("./routes/profile-views.routes");
 const chatRoutes = require("./routes/chat.routes");
 const kundliRoutes = require("./routes/kundli.routes");
 const referralRoutes = require("./routes/referral.routes");
+const supportRoutes = require("./routes/support.routes");
 const adminRoutes = require("./routes/admin.routes");
 
 const app = express();
+const isoDateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+app.set("json replacer", (key, value) => {
+  if (typeof value !== "string" || !isoDateTimePattern.test(value)) {
+    return value;
+  }
+  return formatDateTimeInTimezone(value);
+});
 
 // Basic Middlewares
 app.use(cors());
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ extended: true, limit: "50mb" }));
+
+app.get("/api/phonepe/redirect", (req, res) => {
+  res.type("html").status(200).send(
+    "<!doctype html><html><head><meta charset=\"utf-8\"><title>Payment return</title></head>" +
+    "<body><p>Payment attempt finished. Return to the app to check the verified payment status.</p></body></html>"
+  );
+});
 
 // Route Normalization Alias Middleware for legacy Android endpoint requests
 app.use(routeAlias);
@@ -52,7 +69,8 @@ const apiRoutes = [
   profileViewsRoutes,
   chatRoutes,
   kundliRoutes,
-  referralRoutes
+  referralRoutes,
+  supportRoutes
 ];
 
 apiRoutes.forEach(router => {

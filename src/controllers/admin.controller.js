@@ -3,6 +3,10 @@ const pool = require("../config/database");
 const env = require("../config/env");
 const whatsappService = require("../services/whatsapp.service");
 const adminNotificationService = require("../services/admin-notification.service");
+const cloudflareService = require("../services/cloudflare.service");
+const { optimizeImage } = require("../utils/imageOptimizer");
+const { randomBytes } = require("crypto");
+const sharp = require("sharp");
 
 // Payment statuses that count as "paid"
 const PAID = ["paid", "success", "captured", "completed"];
@@ -19,12 +23,13 @@ function isValidDateOnly(value) {
   try {
     await pool.query(`
       ALTER TABLE public.subscription_plans ADD COLUMN IF NOT EXISTS description text DEFAULT '';
+      ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS image_url text;
       ALTER TABLE public.user_document ALTER COLUMN front_image DROP NOT NULL;
       ALTER TABLE public.user_document ALTER COLUMN back_image DROP NOT NULL;
       ALTER TABLE public.user_document ALTER COLUMN profile DROP NOT NULL;
     `);
   } catch (err) {
-    // Ignore if table doesn't exist yet or column already exists
+    console.error("Admin schema migration error:", err.message);
   }
 })();
 
@@ -502,7 +507,9 @@ class AdminController {
         many(`SELECT id, image_url, created_at FROM user_photos WHERE user_id=$1 ORDER BY id`),
         many(`SELECT id, document_type, profile, front_image, back_image FROM user_document WHERE user_id=$1 ORDER BY id DESC`),
         many(`SELECT us.*, sp.name AS plan_name FROM user_subscriptions us LEFT JOIN subscription_plans sp ON sp.id=us.plan_id WHERE us.user_id=$1 ORDER BY us.id DESC`),
-        many(`SELECT p.id, p.amount, p.status, p.payment_method, p.razorpay_order_id, p.razorpay_payment_id, p.created_at, sp.name AS plan_name
+        many(`SELECT p.id, p.amount, p.status, p.payment_method, p.gateway_order_id, p.gateway_transaction_id,
+                     p.gateway_order_id AS razorpay_order_id, p.gateway_transaction_id AS razorpay_payment_id,
+                     p.created_at, sp.name AS plan_name
               FROM subscription_payments p LEFT JOIN subscription_plans sp ON sp.id=p.plan_id WHERE p.user_id=$1 ORDER BY p.id DESC`),
         many(`SELECT r.id, r.reason, r.created_at, u.first_name, u.last_name
               FROM user_reports r JOIN users u ON u.id=r.from_user_id WHERE r.to_user_id=$1 ORDER BY r.id DESC`)
@@ -693,9 +700,12 @@ class AdminController {
   }
 
   async sendNotification(req, res) {
-    const { audience, user_id: rawUserId, title, message } = req.body || {};
+    const { audience, user_id: rawUserId, title, message, image_url: imageUrl } = req.body || {};
     const normalizedTitle = typeof title === "string" ? title.trim() : "";
     const normalizedMessage = typeof message === "string" ? message.trim() : "";
+    const normalizedImageUrl = imageUrl === undefined || imageUrl === null || imageUrl === ""
+      ? null
+      : typeof imageUrl === "string" ? imageUrl.trim() : "";
 
     if (audience !== "all" && audience !== "user") {
       return res.status(400).json({ error: "Choose all users or one user" });
@@ -709,18 +719,56 @@ class AdminController {
     if (!normalizedMessage || normalizedMessage.length > 1000) {
       return res.status(400).json({ error: "Message is required and must be 1,000 characters or fewer" });
     }
+    if (normalizedImageUrl !== null && (!normalizedImageUrl || normalizedImageUrl.length > 2048 || !/^https:\/\/\S+$/i.test(normalizedImageUrl))) {
+      return res.status(400).json({ error: "Image URL must be a valid HTTPS URL" });
+    }
 
     try {
       const result = await adminNotificationService.send({
         audience,
         userId: audience === "user" ? Number(rawUserId) : null,
         title: normalizedTitle,
-        message: normalizedMessage
+        message: normalizedMessage,
+        imageUrl: normalizedImageUrl
       });
       return res.status(result.status || 200).json(result);
     } catch (err) {
       console.error("Admin sendNotification error:", err);
       return res.status(500).json({ error: "Failed to send admin notification" });
+    }
+  }
+
+  async uploadNotificationImage(req, res) {
+    if (!req.file) {
+      return res.status(400).json({ error: "Choose an image to upload" });
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(req.file.mimetype)) {
+      return res.status(400).json({ error: "Image must be JPEG, PNG, or WebP" });
+    }
+
+    try {
+      let metadata;
+      try {
+        metadata = await sharp(req.file.buffer).metadata();
+      } catch {
+        return res.status(400).json({ error: "Image file is invalid or corrupted" });
+      }
+      if (!["jpeg", "png", "webp"].includes(metadata.format)) {
+        return res.status(400).json({ error: "Image must be a valid JPEG, PNG, or WebP file" });
+      }
+
+      const optimized = await optimizeImage(req.file.buffer, {
+        maxWidth: 1600,
+        maxHeight: 1600,
+        quality: 82,
+        format: "webp"
+      });
+      const key = `admin_notifications/${randomBytes(16).toString("hex")}.${optimized.ext}`;
+      const imageUrl = await cloudflareService.uploadBuffer(optimized.buffer, key, optimized.mime);
+      return res.json({ image_url: imageUrl });
+    } catch (err) {
+      console.error("Admin notification image upload error:", err);
+      return res.status(500).json({ error: "Failed to upload notification image" });
     }
   }
 }

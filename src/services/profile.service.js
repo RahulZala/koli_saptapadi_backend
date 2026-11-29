@@ -354,6 +354,16 @@ class ProfileService {
     return { success: 1, data: profileData };
   }
 
+  async registerFcmToken(userId, rawToken) {
+    const token = typeof rawToken === "string" ? rawToken.trim() : "";
+    if (!token || token.length > 4096) {
+      return { success: 0, message: "A valid FCM token is required" };
+    }
+
+    await userRepository.updateFCMToken(userId, token);
+    return { success: 1, data: { registered: true } };
+  }
+
   async getPartnerProfile(userId, profileUserId) {
     const targetId = parseInt(profileUserId, 10);
     if (!targetId || targetId <= 0) {

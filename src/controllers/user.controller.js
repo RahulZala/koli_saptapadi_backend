@@ -3,8 +3,9 @@ const userService = require("../services/user.service");
 class UserController {
   async getDashboard(req, res, next) {
     try {
-      const { page, limit, ...filters } = req.body;
-      const result = await userService.getDashboardProfiles(req.userId, filters, page, limit);
+      const { page, ...filters } = req.body || {};
+      delete filters.limit;
+      const result = await userService.getDashboardProfiles(req.userId, filters, page);
       return res.status(200).json(result);
     } catch (err) {
       next(err);

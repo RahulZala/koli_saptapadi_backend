@@ -7,22 +7,39 @@ let accessTokenExpiresAt = 0;
 
 class NotificationService {
   async createAndSendNotification(senderId, receiverId, title, message, type, referenceId) {
-    await notificationRepository.createNotification(senderId, receiverId, title, message, type, referenceId);
+    const notificationId = await notificationRepository.createNotification(
+      senderId,
+      receiverId,
+      title,
+      message,
+      type,
+      referenceId
+    );
 
-    const receiverToken = await notificationRepository.getUserFcmToken(receiverId);
-    const fcmToken = env.NODE_ENV === "development" && env.FCM_TEST_DEVICE_TOKEN
-      ? env.FCM_TEST_DEVICE_TOKEN
-      : receiverToken;
-    if (fcmToken) {
-      try {
-        await this.sendFCMPushNotification(fcmToken, title, message);
-      } catch (err) {
-        console.error(`[notifications] FCM delivery failed for recipient ${receiverId}: ${err.message}`);
-      }
+    const pushResult = await this.sendPushNotification(receiverId, title, message);
+    return { notification_id: notificationId, ...pushResult };
+  }
+
+  async sendPushNotification(receiverId, title, message, imageUrl) {
+    const storedToken = await notificationRepository.getUserFcmToken(receiverId);
+    const fcmToken = typeof storedToken === "string"
+      ? storedToken.trim().replace(/^["']+|["']+$/g, "")
+      : "";
+    if (!fcmToken) {
+      console.warn(`[notifications] No FCM token registered for recipient ${receiverId}`);
+      return { push_sent: false, reason: "missing_token" };
+    }
+
+    try {
+      await this.sendFCMPushNotification(fcmToken, title, message, imageUrl);
+      return { push_sent: true };
+    } catch (err) {
+      console.error(`[notifications] FCM delivery failed for recipient ${receiverId}: ${err.message}`);
+      return { push_sent: false, reason: "delivery_failed" };
     }
   }
 
-  async sendFCMPushNotification(token, title, body) {
+  async sendFCMPushNotification(token, title, body, imageUrl) {
     const accessToken = await this.getFirebaseAccessToken();
     const response = await fetch(
       `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/messages:send`,
@@ -35,7 +52,16 @@ class NotificationService {
         body: JSON.stringify({
           message: {
             token,
-            notification: { title, body }
+            notification: {
+              title,
+              body,
+              ...(imageUrl ? { image: imageUrl } : {})
+            },
+            android: {
+              notification: {
+                channel_id: "com.kolisaptpadi"
+              }
+            }
           }
         })
       }

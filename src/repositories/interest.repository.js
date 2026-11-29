@@ -1,5 +1,6 @@
 const pool = require("../config/database");
 const blockRepository = require("./block.repository");
+const { PROFILE_PAGE_SIZE } = require("../utils/pagination");
 
 class InterestRepository {
   constructor() {
@@ -226,8 +227,11 @@ class InterestRepository {
     return rows[0] || null;
   }
 
-  async getInterestsList(userId, type) {
+  async getInterestsList(userId, type, page = 1) {
     await blockRepository.ensureTable();
+    page = Math.max(1, parseInt(page, 10) || 1);
+    const limit = PROFILE_PAGE_SIZE;
+    const offset = (page - 1) * limit;
     let query = "";
     if (type === 0) {
       // Received interests
@@ -247,6 +251,7 @@ class InterestRepository {
                OR (b.blocker_id = $1 AND b.blocked_id = i.from_user)
           )
         ORDER BY i.id DESC
+          LIMIT $2 OFFSET $3
       `;
     } else {
       // Sent interests
@@ -266,11 +271,17 @@ class InterestRepository {
                OR (b.blocker_id = $1 AND b.blocked_id = i.to_user)
           )
         ORDER BY i.id DESC
+          LIMIT $2 OFFSET $3
       `;
     }
 
-    const [rows] = await pool.execute(query, [userId]);
-    return rows;
+    const [rows] = await pool.execute(query, [userId, limit + 1, offset]);
+    return {
+      page,
+      limit,
+      has_more: rows.length > limit,
+      profiles: rows.slice(0, limit)
+    };
   }
 
   async hasAcceptedInterest(viewerId, profileUserId) {

@@ -97,3 +97,37 @@ curl -X POST http://localhost:3000/api/calls/send_otp.php \
   -H "Content-Type: application/json" \
   -d '{"phone": "9876543210"}'
 ```
+
+## 5. PhonePe Subscription Payments
+
+Configure PhonePe sandbox credentials and run `npm run test:phonepe` to test SDK order-token creation and server-side payment verification without calling PhonePe.
+
+The mobile app must call authenticated `create_order` with a `plan_id`. Its response separates the two order IDs:
+
+- `data.order_id`: your merchant order ID; send this to the backend status endpoint.
+- `data.sdk_order_id` and `data.order_token`: pass these to PhonePe's Android SDK.
+- `data.merchant_id`, `data.flow_id`, and `data.environment`: use these to initialize the SDK. `SANDBOX` maps to `PhonePeEnvironment.SANDBOX`; `RELEASE` maps to `PhonePeEnvironment.RELEASE`.
+- Configure `PHONEPE_DEV_REDIRECT_URL` and `PHONEPE_PROD_REDIRECT_URL` as public HTTPS URLs; the server selects one using `NODE_ENV` and includes it in PhonePe's `paymentFlow.merchantUrls.redirectUrl`. The return page does not itself confirm payment. A local `http://192.168.x.x:3000` Android API base URL is separate and must not be used as the PhonePe redirect URL.
+
+In the SDK activity-result callback, call authenticated `POST /api/calls/check_order_status` with `{"order_id":"<data.order_id>"}`. Example terminal response:
+
+```json
+{
+  "success": 1,
+  "message": "Payment completed",
+  "data": {
+    "order_id": "KOLI_...",
+    "status": "success",
+    "phonepe_status": "COMPLETED",
+    "transaction_id": "..."
+  }
+}
+```
+
+`data.status` is `success`, `failed`, or `pending`, based on the server's PhonePe status query. Poll again after a delay when pending; never trust the SDK callback alone as proof of payment. Native Android SDK wiring is not included in this backend repository.
+
+For PhonePe HTTP 5xx, rate-limit, timeout, or network failures, `create_order` returns a user-friendly temporary-unavailability message while retaining diagnostic fields such as `error_stage` and `error_code`. The app should display `message`; the backend does not impose a retry cooldown.
+
+Run `npm run test:otp-timezone` to verify OTP expiry is generated and checked using the database clock.
+
+API timestamp fields are returned as `YYYY-MM-DD HH:mm:ss` in the configured `TIMEZONE` (default `Asia/Kolkata`). Run `npm run test:timezone-format` to verify the API formatting and date-only values. After running `20261128_database_timestamps_ist.sql`, timestamp columns use `TIMESTAMPTZ` and database sessions for the migration role display them in `Asia/Kolkata`; the stored instants are preserved.

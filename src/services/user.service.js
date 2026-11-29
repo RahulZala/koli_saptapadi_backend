@@ -4,13 +4,14 @@ const shortlistRepository = require("../repositories/shortlist.repository");
 const blockRepository = require("../repositories/block.repository");
 const privacyRepository = require("../repositories/privacy.repository");
 const interestRepository = require("../repositories/interest.repository");
+const { PROFILE_PAGE_SIZE } = require("../utils/pagination");
 
 class UserService {
-  async getDashboardProfiles(userId, filters = {}, page = 1, limit = 20) {
+  async getDashboardProfiles(userId, filters = {}, page = 1) {
     await blockRepository.ensureTable();
     await privacyRepository.ensureColumns();
-    page = parseInt(page, 10) || 1;
-    limit = parseInt(limit, 10) || 20;
+    page = Math.max(1, parseInt(page, 10) || 1);
+    const limit = PROFILE_PAGE_SIZE;
     const offset = (page - 1) * limit;
 
     const [userRows] = await pool.execute(
@@ -157,10 +158,12 @@ class UserService {
       paramIndex++;
     }
 
-    sql += ` ORDER BY RANDOM() LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
-    params.push(limit, offset);
+    sql += ` ORDER BY md5(u.id::text || ':' || $2::text) LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+    params.push(limit + 1, offset);
 
     let [rows] = await pool.execute(sql, params);
+    let hasMore = rows.length > limit;
+    rows = rows.slice(0, limit);
 
     const calculateMatch = (candidate, age) => {
       if (!preferences) return { score: 85, reasons: ["Verified Profile"] };
@@ -261,17 +264,20 @@ class UserService {
 
     let profiles = await enrichProfiles(rows);
 
-    if (profiles.length === 0) {
+    if (profiles.length === 0 && page === 1) {
       // Clear old profile views if no new profiles match (fallback refresh)
       await pool.execute("DELETE FROM profile_views WHERE user_id = $1", [userId]);
       const [retryRows] = await pool.execute(sql, params);
-      profiles = await enrichProfiles(retryRows);
+      hasMore = retryRows.length > limit;
+      profiles = await enrichProfiles(retryRows.slice(0, limit));
     }
 
     return {
       success: 1,
       data: {
         page,
+        limit,
+        has_more: hasMore,
         total: profiles.length,
         profiles
       }

@@ -2,11 +2,11 @@ const profileViewsRepository = require("../repositories/profile-views.repository
 const interestRepository = require("../repositories/interest.repository");
 
 class ProfileViewsService {
-  async getViewers(userId, page = 1, limit = 20) {
+  async getViewers(userId, page = 1) {
     const activeSub = await interestRepository.getActiveSubscription(userId);
     const isPremium = Boolean(activeSub && activeSub.remaining_interests > 0);
 
-    const rawData = await profileViewsRepository.getViewersList(userId, page, limit);
+    const rawData = await profileViewsRepository.getViewersList(userId, page);
 
     const formattedViewers = rawData.viewers.map((v) => {
       let age = null;
@@ -51,6 +51,8 @@ class ProfileViewsService {
       data: {
         total_views: rawData.total_views,
         page: rawData.page,
+        limit: rawData.limit,
+        has_more: rawData.has_more,
         is_premium: isPremium,
         upgrade_prompt: !isPremium ? "Upgrade to Prime to reveal full profile identities of who viewed you" : null,
         viewers: formattedViewers

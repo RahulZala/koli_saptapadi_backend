@@ -8,7 +8,14 @@
     "dev": "node --watch --watch-path=src src/server.js",
     "check": "node --check src/server.js",
     "test": "node scripts/test_features.js",
+    "test:support": "node scripts/test_support.js",
+    "test:support-persistence": "node scripts/test_support_persistence.js",
+    "test:profile-views": "node scripts/test_profile_views_pagination.js",
+    "test:profile-pagination": "node scripts/test_profile_lists_pagination.js",
     "test:admin-master-data": "node scripts/test_admin_master_data.js",
+    "test:phonepe": "node scripts/test_phonepe.js",
+    "test:otp-timezone": "node scripts/test_otp_timezone.js",
+    "test:timezone-format": "node scripts/test_timezone_format.js",
     "build": "node scripts/build.js"
   },
   "keywords": [
@@ -16,13 +23,14 @@
     "supabase",
     "postgresql",
     "cloudinary",
-    "razorpay",
+    "phonepe",
     "koli-api"
   ],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1136.0",
+    "@phonepe-pg/pg-sdk-node": "^2.0.6",
     "@vercel/analytics": "^2.0.1",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
@@ -31,7 +39,6 @@
     "jsonwebtoken": "^9.0.3",
     "multer": "^1.4.5-lts.1",
     "pg": "^8.13.1",
-    "razorpay": "^2.9.5",
     "sharp": "^0.35.4",
     "tesseract.js": "^7.0.0"
   }

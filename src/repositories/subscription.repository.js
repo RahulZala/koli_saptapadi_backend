@@ -35,37 +35,37 @@ class SubscriptionRepository {
     }
   }
 
-  async createPendingOrder(userId, planId, planPrice, razorpayOrderId) {
+  async createPendingOrder(userId, planId, planPrice, merchantOrderId) {
     await pool.execute(
-      "INSERT INTO subscription_payments (user_id, plan_id, amount, razorpay_order_id, status) VALUES ($1, $2, $3, $4, 'pending')",
-      [userId, planId, planPrice, razorpayOrderId]
+      "INSERT INTO subscription_payments (user_id, plan_id, amount, gateway_order_id, status) VALUES ($1, $2, $3, $4, 'pending')",
+      [userId, planId, planPrice, merchantOrderId]
     );
   }
 
-  async getPendingOrder(orderId, userId) {
+  async getOrder(orderId, userId) {
     const [rows] = await pool.execute(
-      "SELECT * FROM subscription_payments WHERE razorpay_order_id = $1 AND user_id = $2 AND status = 'pending'",
+      "SELECT * FROM subscription_payments WHERE gateway_order_id = $1 AND user_id = $2",
       [orderId, userId]
     );
     return rows[0] || null;
   }
 
-  async updatePaymentSuccess(orderId, paymentId, paymentMethod, razorpayPaymentId) {
+  async failPendingOrder(orderId) {
     await pool.execute(
-      "UPDATE subscription_payments SET status = 'success', payment_id = $1, payment_method = $2, razorpay_payment_id = $3 WHERE razorpay_order_id = $4",
-      [paymentMethod, paymentMethod, razorpayPaymentId, orderId]
+      "UPDATE subscription_payments SET status = 'failed' WHERE gateway_order_id = $1 AND status = 'pending'",
+      [orderId]
     );
   }
 
   async cancelOrder(orderId, userId) {
     const [rows] = await pool.execute(
-      "SELECT * FROM subscription_payments WHERE razorpay_order_id = $1 AND user_id = $2 AND status = 'pending'",
+      "SELECT * FROM subscription_payments WHERE gateway_order_id = $1 AND user_id = $2 AND status = 'pending'",
       [orderId, userId]
     );
     if (rows.length === 0) return false;
 
     await pool.execute(
-      "UPDATE subscription_payments SET status = 'failed' WHERE razorpay_order_id = $1",
+      "UPDATE subscription_payments SET status = 'failed' WHERE gateway_order_id = $1",
       [orderId]
     );
     return true;
@@ -74,7 +74,9 @@ class SubscriptionRepository {
   async getPaymentHistory(userId) {
     const [rows] = await pool.execute(
       `SELECT 
-        sp.id, sp.user_id, sp.amount, sp.payment_method, sp.payment_id, sp.status, sp.created_at, sp.razorpay_order_id, sp.razorpay_payment_id,
+        sp.id, sp.user_id, sp.amount, sp.payment_method, sp.gateway_transaction_id AS payment_id, sp.status, sp.created_at,
+        sp.gateway_order_id, sp.gateway_transaction_id,
+        sp.gateway_order_id AS razorpay_order_id, sp.gateway_transaction_id AS razorpay_payment_id,
         p.name AS plan_name, p.validity_days, p.profile_views
       FROM subscription_payments sp
       INNER JOIN subscription_plans p ON p.id = sp.plan_id
@@ -114,6 +116,80 @@ class SubscriptionRepository {
         "INSERT INTO user_subscriptions (user_id, plan_id, start_date, end_date, remaining_interests, is_active) VALUES ($1, $2, $3, $4, $5, 1)",
         [userId, planId, startDate, endDate, profileViews]
       );
+    }
+  }
+
+  async completePhonePePayment({ merchantOrderId, userId, transactionId, paymentMethod }) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const paymentResult = await client.query(
+        "SELECT id, plan_id, status FROM subscription_payments WHERE gateway_order_id = $1 AND user_id = $2 FOR UPDATE",
+        [merchantOrderId, userId]
+      );
+      const payment = paymentResult.rows[0];
+      if (!payment) {
+        await client.query("ROLLBACK");
+        return false;
+      }
+      if (payment.status === "success") {
+        await client.query("COMMIT");
+        return true;
+      }
+      if (payment.status !== "pending") {
+        await client.query("ROLLBACK");
+        return false;
+      }
+
+      const planResult = await client.query(
+        "SELECT id, validity_days, profile_views FROM subscription_plans WHERE id = $1",
+        [payment.plan_id]
+      );
+      const plan = planResult.rows[0];
+      if (!plan) {
+        throw new Error("Subscription plan not found for completed PhonePe payment");
+      }
+
+      await client.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [userId]);
+      await client.query(
+        "UPDATE subscription_payments SET status = 'success', payment_method = $2, gateway_transaction_id = $1 WHERE id = $3",
+        [transactionId, paymentMethod, payment.id]
+      );
+
+      const subscriptions = await client.query(
+        "SELECT * FROM user_subscriptions WHERE user_id = $1 AND is_active = 1 AND end_date >= CURRENT_DATE FOR UPDATE",
+        [userId]
+      );
+      if (subscriptions.rows.length > 0) {
+        const activeSub = subscriptions.rows[0];
+        const today = new Date().toISOString().split("T")[0];
+        const baseDate = new Date(activeSub.end_date > today ? activeSub.end_date : today);
+        baseDate.setDate(baseDate.getDate() + parseInt(plan.validity_days, 10));
+        const endDate = baseDate.toISOString().split("T")[0];
+        const remainingInterests =
+          Number(activeSub.remaining_interests || 0) + parseInt(plan.profile_views, 10);
+        await client.query(
+          "UPDATE user_subscriptions SET end_date = $1, remaining_interests = $2 WHERE id = $3",
+          [endDate, remainingInterests, activeSub.id]
+        );
+      } else {
+        const startDate = new Date().toISOString().split("T")[0];
+        const endDateObj = new Date();
+        endDateObj.setDate(endDateObj.getDate() + parseInt(plan.validity_days, 10));
+        const endDate = endDateObj.toISOString().split("T")[0];
+        await client.query(
+          "INSERT INTO user_subscriptions (user_id, plan_id, start_date, end_date, remaining_interests, is_active) VALUES ($1, $2, $3, $4, $5, 1)",
+          [userId, plan.id, startDate, endDate, plan.profile_views]
+        );
+      }
+
+      await client.query("COMMIT");
+      return true;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
     }
   }
 }

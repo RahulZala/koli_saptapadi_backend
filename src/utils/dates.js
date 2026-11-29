@@ -1,22 +1,42 @@
 /**
  * Date and timezone helper functions matching PHP User.php behavior
  */
+const env = require("../config/env");
+const formatters = new Map();
+
+function formatDateTimeInTimezone(value, timeZone = env.TIMEZONE) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+
+  let formatter = formatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    });
+    formatters.set(timeZone, formatter);
+  }
+
+  const parts = Object.fromEntries(
+    formatter.formatToParts(date)
+      .filter((part) => part.type !== "literal")
+      .map((part) => [part.type, part.value])
+  );
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
 
 function getCurrentDate() {
-  const now = new Date();
-  // Adjust for Asia/Kolkata (+5.5 UTC)
-  const kolkataOffsetMs = 5.5 * 60 * 60 * 1000;
-  const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
-  const kolkataTime = new Date(utc + kolkataOffsetMs);
-  return kolkataTime.toISOString().split("T")[0];
+  return formatDateTimeInTimezone(new Date()).slice(0, 10);
 }
 
 function getCurrentDateTime() {
-  const now = new Date();
-  const kolkataOffsetMs = 5.5 * 60 * 60 * 1000;
-  const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
-  const kolkataTime = new Date(utc + kolkataOffsetMs);
-  return kolkataTime.toISOString().slice(0, 19).replace("T", " ");
+  return formatDateTimeInTimezone(new Date());
 }
 
 function getExpiryDateTimeMinutes(minutes = 5) {
@@ -73,6 +93,7 @@ module.exports = {
   getCurrentDate,
   getCurrentDateTime,
   getExpiryDateTimeMinutes,
+  formatDateTimeInTimezone,
   calculateAge,
   timeAgo
 };

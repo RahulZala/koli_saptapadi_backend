@@ -7,7 +7,7 @@ console.log("🚀 COMPREHENSIVE FULL-STACK UNIT TEST SUITE");
 console.log("==================================================");
 
 // Test 1: Express App & Route Mounting
-console.log("▶ [Test 1] Testing Express app & all 16 Route modules...");
+console.log("▶ [Test 1] Testing Express app & all 17 Route modules...");
 const app = require("../src/app");
 assert(app, "Express app should export properly");
 console.log("✔ Express app & route alias normalizer verified");
@@ -383,11 +383,44 @@ console.log("✔ Express app & route alias normalizer verified");
     console.log("▶ [Test 8] Testing Referral Code & Add-on Packs (+3 Send Interests on Both Sides)...");
     const referralService = require("../src/services/referral.service");
     const referralRepository = require("../src/repositories/referral.repository");
+    const referralPool = require("../src/config/database");
     assert(typeof referralRepository.addSendInterests === "function", "addSendInterests helper must exist");
 
-    const refInfo = await referralService.getReferralInfo(105);
-    assert(refInfo.data.referral_code.startsWith("KOLI"), "Referral code should start with KOLI");
-    assert(refInfo.data.referral_code.length >= 8, "Referral code should be a secure unique code");
+    const originalReferralQueries = {
+      query: referralPool.query,
+      execute: referralPool.execute
+    };
+    let referralCodeUpdates = 0;
+    let refInfo;
+    try {
+      referralPool.query = async () => ({ rows: [] });
+      referralPool.execute = async (sql) => {
+        if (sql.startsWith("SELECT referral_code")) {
+          return [[{ referral_code: null }], null];
+        }
+        if (sql.startsWith("UPDATE users SET referral_code")) {
+          referralCodeUpdates++;
+          if (referralCodeUpdates === 1) {
+            const error = new Error("Duplicate referral code");
+            error.code = "23505";
+            throw error;
+          }
+          return [[{ referral_code: "KOLIAB12CD34" }], null];
+        }
+        if (sql.startsWith("SELECT COUNT(*) AS total_referrals")) {
+          return [[{ total_referrals: 0, total_bonus_credits: 0 }], null];
+        }
+        throw new Error(`Unexpected referral query: ${sql}`);
+      };
+
+      refInfo = await referralService.getReferralInfo(105);
+      assert.strictEqual(refInfo.data.referral_code, "KOLIAB12CD34");
+      assert.strictEqual(referralCodeUpdates, 2, "A collision should trigger a new referral-code attempt");
+    } finally {
+      referralPool.query = originalReferralQueries.query;
+      referralPool.execute = originalReferralQueries.execute;
+    }
+
     assert.strictEqual(refInfo.data.bonus_send_interests_per_referral, 3, "Must grant 3 bonus send interests");
 
     const code1 = referralRepository.generateRandomCode();

@@ -1,6 +1,7 @@
 const pool = require("../config/database");
 const blockRepository = require("./block.repository");
 const privacyRepository = require("./privacy.repository");
+const { PROFILE_PAGE_SIZE } = require("../utils/pagination");
 
 class ProfileViewsRepository {
   async ensureTable() {
@@ -32,12 +33,12 @@ class ProfileViewsRepository {
     }
   }
 
-  async getViewersList(viewedUserId, page = 1, limit = 20) {
+  async getViewersList(viewedUserId, page = 1) {
     await this.ensureTable();
     await blockRepository.ensureTable();
     await privacyRepository.ensureColumns();
     page = Math.max(1, parseInt(page, 10) || 1);
-    limit = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
+    const limit = PROFILE_PAGE_SIZE;
     const offset = (page - 1) * limit;
 
     const [countRows] = await pool.execute(
@@ -89,6 +90,7 @@ class ProfileViewsRepository {
       total_views: totalViews,
       page,
       limit,
+      has_more: page * limit < totalViews,
       viewers: rows || []
     };
   }

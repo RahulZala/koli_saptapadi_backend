@@ -11,14 +11,14 @@ class AdminNotificationRepository {
     return rows;
   }
 
-  async createAnnouncementNotifications(userIds, title, message) {
+  async createAnnouncementNotifications(userIds, title, message, imageUrl) {
     if (!userIds.length) return;
     await pool.execute(
-      `INSERT INTO notifications (sender_id, receiver_id, title, message, type, reference_id)
-       SELECT NULL, u.id, $2, $3, 'admin_announcement', NULL
+      `INSERT INTO notifications (sender_id, receiver_id, title, message, type, reference_id, image_url)
+       SELECT NULL, u.id, $2, $3, 'admin_announcement', NULL, $4
        FROM users u
        WHERE u.id = ANY($1::int[]) AND u.is_active = true`,
-      [userIds, title, message]
+      [userIds, title, message, imageUrl || null]
     );
   }
 }

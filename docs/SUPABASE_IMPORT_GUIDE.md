@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS user_otps (
     phone VARCHAR(20) NOT NULL,
     otp VARCHAR(10) NOT NULL,
     is_used SMALLINT DEFAULT 0,
-    expires_at TIMESTAMP NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -253,10 +253,9 @@ CREATE TABLE IF NOT EXISTS subscription_payments (
     plan_id INT REFERENCES subscription_plans(id),
     amount NUMERIC(10,2) NOT NULL,
     payment_method VARCHAR(100),
-    payment_id VARCHAR(255),
     status VARCHAR(50) DEFAULT 'pending',
-    razorpay_order_id VARCHAR(255),
-    razorpay_payment_id VARCHAR(255),
+    gateway_order_id VARCHAR(255),
+    gateway_transaction_id VARCHAR(255),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

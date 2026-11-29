@@ -17,8 +17,8 @@ class ShortlistService {
     };
   }
 
-  async getShortlistedProfiles(userId, page = 1, limit = 20) {
-    const data = await shortlistRepository.getShortlistedProfiles(userId, page, limit);
+  async getShortlistedProfiles(userId, page = 1) {
+    const data = await shortlistRepository.getShortlistedProfiles(userId, page);
     return {
       success: 1,
       data

@@ -3,7 +3,7 @@ const crypto = require("crypto");
 const env = require("../config/env");
 const userRepository = require("../repositories/user.repository");
 const subscriptionRepository = require("../repositories/subscription.repository");
-const { getExpiryDateTimeMinutes } = require("../utils/dates");
+const referralRepository = require("../repositories/referral.repository");
 const whatsappService = require("./whatsapp.service");
 // [OLD CODE - AiSensy WhatsApp Service - COMMENTED OUT]
 // const aisensyService = require("./aisensy.service");
@@ -51,10 +51,8 @@ class AuthService {
     }
 
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = getExpiryDateTimeMinutes(5);
-
     // Save OTP to database
-    await userRepository.createOTP(phone, otp, expiresAt);
+    await userRepository.createOTP(phone, otp, 5);
     // Send OTP via Meta WhatsApp Cloud API (Picdik Marketing gateway - template name passed as parameter: "auth")
     const waRes = await whatsappService.sendAuthOTP(phone, otp, "auth");
     const whatsappStatus = waRes.success ? waRes.status || "sent" : "failed";
@@ -80,17 +78,7 @@ class AuthService {
     }
 
     if (record) {
-      const now = Date.now();
-      let expiryTime;
-      if (record.expires_at instanceof Date) {
-        expiryTime = record.expires_at.getTime();
-      } else {
-        const expStr = String(record.expires_at).trim();
-        const isoStr = expStr.includes("T") ? expStr : expStr.replace(" ", "T");
-        expiryTime = new Date(isoStr.endsWith("Z") ? isoStr : isoStr + "Z").getTime();
-      }
-
-      if (expiryTime < now && !isMasterOtp) {
+      if (!record.is_valid && !isMasterOtp) {
         return { success: 0, message: "OTP expired" };
       }
 
@@ -107,6 +95,7 @@ class AuthService {
       }
     } else {
       userId = await userRepository.createUserFromPhone(phone);
+      await referralRepository.getUserReferralCode(userId);
       // Auto-assign 7 day trial subscription
       await subscriptionRepository.createTrialSubscription(userId);
     }

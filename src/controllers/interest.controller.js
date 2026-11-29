@@ -33,8 +33,12 @@ class InterestController {
 
   async getInterests(req, res, next) {
     try {
-      const { interest_type } = req.body;
-      const result = await interestService.getInterests(req.userId, interest_type || 0);
+      const { interest_type, page } = req.body || {};
+      const result = await interestService.getInterests(
+        req.userId,
+        interest_type || 0,
+        page
+      );
       return res.status(200).json(result);
     } catch (err) {
       next(err);

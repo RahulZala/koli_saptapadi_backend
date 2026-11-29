@@ -94,11 +94,15 @@ class InterestService {
     return { success: 0, message: "Invalid action" };
   }
 
-  async getInterests(userId, type) {
+  async getInterests(userId, type, page = 1) {
     await blockRepository.ensureTable();
     await privacyRepository.ensureColumns();
-    const list = await interestRepository.getInterestsList(userId, parseInt(type, 10));
-    const data = list.map((row) => ({
+    const list = await interestRepository.getInterestsList(
+      userId,
+      parseInt(type, 10),
+      page
+    );
+    const data = list.profiles.map((row) => ({
       ...row,
       name: `${row.first_name || ""} ${row.last_name || ""}`.trim(),
       timestamp: timeAgo(row.created_at)
@@ -106,7 +110,12 @@ class InterestService {
 
     return {
       success: 1,
-      data: { profiles: data }
+      data: {
+        page: list.page,
+        limit: list.limit,
+        has_more: list.has_more,
+        profiles: data
+      }
     };
   }
 }

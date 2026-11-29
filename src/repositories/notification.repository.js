@@ -25,6 +25,7 @@ class NotificationRepository {
       id: row.id,
       title: row.title,
       message: row.message,
+      image_url: row.image_url || null,
       type: row.type,
       created_at: row.created_at,
       is_read: row.is_read === true || row.is_read === 1 || row.is_read === "1" || row.is_read === "true",

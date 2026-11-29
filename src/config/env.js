@@ -40,19 +40,26 @@ const env = {
   VERIFICATION_STRICT_MODE: parseInt(process.env.VERIFICATION_STRICT_MODE || "1", 10),
   FACE_SIMILARITY_THRESHOLD: parseInt(process.env.FACE_SIMILARITY_THRESHOLD || "70", 10),
 
-  // Razorpay Configuration
-  RAZORPAY_IS_LIVE: parseInt(process.env.RAZORPAY_IS_LIVE || "1", 10),
-  RAZORPAY_LIVE_KEY_ID: process.env.RAZORPAY_LIVE_KEY_ID || "",
-  RAZORPAY_LIVE_KEY_SECRET: process.env.RAZORPAY_LIVE_KEY_SECRET || "",
-  RAZORPAY_TEST_KEY_ID: process.env.RAZORPAY_TEST_KEY_ID || "",
-  RAZORPAY_TEST_KEY_SECRET: process.env.RAZORPAY_TEST_KEY_SECRET || "",
-
-  // Dynamic getters for Razorpay based on RAZORPAY_IS_LIVE
-  get RAZORPAY_KEY_ID() {
-    return this.RAZORPAY_IS_LIVE === 1 ? this.RAZORPAY_LIVE_KEY_ID : this.RAZORPAY_TEST_KEY_ID;
-  },
-  get RAZORPAY_KEY_SECRET() {
-    return this.RAZORPAY_IS_LIVE === 1 ? this.RAZORPAY_LIVE_KEY_SECRET : this.RAZORPAY_TEST_KEY_SECRET;
+  // PhonePe Payment Gateway
+  PHONEPE_MODE: (process.env.PHONEPE_MODE || "sandbox").toLowerCase(),
+  PHONEPE_SANDBOX_API_BASE_URL: process.env.PHONEPE_SANDBOX_API_BASE_URL || "https://api-preprod.phonepe.com/apis/pg-sandbox",
+  PHONEPE_SANDBOX_AUTH_URL: process.env.PHONEPE_SANDBOX_AUTH_URL || "https://api-preprod.phonepe.com/apis/pg-sandbox/v1/oauth/token",
+  PHONEPE_SANDBOX_CLIENT_ID: process.env.PHONEPE_SANDBOX_CLIENT_ID || "",
+  PHONEPE_SANDBOX_CLIENT_SECRET: process.env.PHONEPE_SANDBOX_CLIENT_SECRET || "",
+  PHONEPE_SANDBOX_CLIENT_VERSION: process.env.PHONEPE_SANDBOX_CLIENT_VERSION || "",
+  PHONEPE_SANDBOX_MERCHANT_ID: process.env.PHONEPE_SANDBOX_MERCHANT_ID || "",
+  PHONEPE_PRODUCTION_API_BASE_URL: process.env.PHONEPE_PRODUCTION_API_BASE_URL || "https://api.phonepe.com/apis/pg",
+  PHONEPE_PRODUCTION_AUTH_URL: process.env.PHONEPE_PRODUCTION_AUTH_URL || "https://api.phonepe.com/apis/identity-manager/v1/oauth/token",
+  PHONEPE_PRODUCTION_CLIENT_ID: process.env.PHONEPE_PRODUCTION_CLIENT_ID || "",
+  PHONEPE_PRODUCTION_CLIENT_SECRET: process.env.PHONEPE_PRODUCTION_CLIENT_SECRET || "",
+  PHONEPE_PRODUCTION_CLIENT_VERSION: process.env.PHONEPE_PRODUCTION_CLIENT_VERSION || "",
+  PHONEPE_PRODUCTION_MERCHANT_ID: process.env.PHONEPE_PRODUCTION_MERCHANT_ID || "",
+  PHONEPE_DEV_REDIRECT_URL: process.env.PHONEPE_DEV_REDIRECT_URL || "",
+  PHONEPE_PROD_REDIRECT_URL: process.env.PHONEPE_PROD_REDIRECT_URL || "",
+  get PHONEPE_REDIRECT_URL() {
+    return this.NODE_ENV === "production"
+      ? this.PHONEPE_PROD_REDIRECT_URL
+      : this.PHONEPE_DEV_REDIRECT_URL;
   },
 
   // Firebase Credentials

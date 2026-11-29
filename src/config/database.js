@@ -19,6 +19,7 @@ const connectionString = env.SUPABASE_DATABASE_URL || env.DATABASE_URL;
 if (connectionString && connectionString.startsWith("postgres")) {
   poolConfig = {
     connectionString,
+    options: `-c timezone=${env.TIMEZONE}`,
     ssl: {
       rejectUnauthorized: false
     }
@@ -32,6 +33,7 @@ if (connectionString && connectionString.startsWith("postgres")) {
     password: env.SUPABASE_DB_PASSWORD || env.DB_PASSWORD,
     database: env.SUPABASE_DB_NAME || env.DB_NAME || "postgres",
     max: env.DB_CONNECTION_LIMIT || 10,
+    options: `-c timezone=${env.TIMEZONE}`,
     ssl: isSupabaseHost || env.NODE_ENV === "production" ? { rejectUnauthorized: false } : false
   };
 }

@@ -13,9 +13,8 @@ class ShortlistController {
 
   async getShortlists(req, res, next) {
     try {
-      const page = req.body.page || req.query.page || 1;
-      const limit = req.body.limit || req.query.limit || 20;
-      const result = await shortlistService.getShortlistedProfiles(req.userId, page, limit);
+      const page = req.body?.page ?? req.query?.page ?? 1;
+      const result = await shortlistService.getShortlistedProfiles(req.userId, page);
       return res.status(200).json(result);
     } catch (err) {
       next(err);

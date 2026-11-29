@@ -29,10 +29,10 @@ class UserRepository {
     return rows[0] || null;
   }
 
-  async createOTP(phone, otp, expiresAt) {
+  async createOTP(phone, otp, expiryMinutes) {
     const [rows] = await pool.execute(
-      "INSERT INTO user_otps (phone, otp, expires_at) VALUES ($1, $2, $3) RETURNING id",
-      [phone, otp, expiresAt]
+      "INSERT INTO user_otps (phone, otp, expires_at) VALUES ($1, $2, CURRENT_TIMESTAMP + make_interval(mins => $3::int)) RETURNING id",
+      [phone, otp, expiryMinutes]
     );
     return rows[0] ? rows[0].id : null;
   }
@@ -43,7 +43,7 @@ class UserRepository {
     const withPlus91 = `+91${raw}`;
     const with91 = `91${raw}`;
     const [rows] = await pool.execute(
-      "SELECT id, expires_at FROM user_otps WHERE (phone = $1 OR phone = $2 OR phone = $3 OR phone = $4) AND otp = $5 AND is_used = false ORDER BY id DESC LIMIT 1",
+      "SELECT id, expires_at, expires_at > CURRENT_TIMESTAMP AS is_valid FROM user_otps WHERE (phone = $1 OR phone = $2 OR phone = $3 OR phone = $4) AND otp = $5 AND is_used = false ORDER BY id DESC LIMIT 1",
       [phone, raw, withPlus91, with91, String(otp)]
     );
     return rows[0] || null;
