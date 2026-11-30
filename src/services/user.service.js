@@ -47,7 +47,15 @@ class UserService {
         COALESCE(u.photo_privacy, 'public') AS photo_privacy,
         COALESCE(u.phone_visibility, 'on_accept') AS phone_visibility,
         CASE WHEN COALESCE(u.photo_privacy, 'public') = 'public' THEN up.profile ELSE NULL END AS profile,
-        u.is_verified
+        u.is_verified,
+        EXISTS (
+          SELECT 1
+          FROM user_subscriptions us
+          WHERE us.user_id = u.id
+            AND us.is_active = 1
+            AND us.end_date >= CURRENT_DATE
+            AND us.plan_id IN (2, 3)
+        ) AS is_paid
       FROM users u
       LEFT JOIN physical_details pd ON pd.user_id = u.id
       LEFT JOIN marital_professional_details mp ON mp.user_id = u.id

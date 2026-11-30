@@ -39,6 +39,7 @@ const makeRows = (count, offset = 0) =>
     city: null,
     profile: null,
     is_verified: true,
+    is_paid: index % 2 === 0,
     shortlisted_at: new Date().toISOString(),
     status: "pending",
     created_at: new Date().toISOString()
@@ -77,6 +78,8 @@ async function run() {
   assert.strictEqual(dashboard.data.limit, 10);
   assert.strictEqual(dashboard.data.profiles.length, 10);
   assert.strictEqual(dashboard.data.has_more, true);
+  assert.strictEqual(dashboard.data.profiles[0].is_paid, true);
+  assert.strictEqual(dashboard.data.profiles[1].is_paid, false);
 
   const shortlists = await shortlistRepository.getShortlistedProfiles(5, 2, 25);
   assert.deepStrictEqual(captured.shortlists, [5, 11, 10], "Shortlist page 2 must offset 10");

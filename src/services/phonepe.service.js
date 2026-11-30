@@ -172,12 +172,12 @@ class PhonePeService {
       return { success: 0, message: "Invalid plan" };
     }
 
-     return {
-        success: 0,
-        message: "PhonePe payments are currently under review. Please contact the administrator for assistance.",
-        error_code: failure.code,
-        error_stage: failure.operation
-      };
+    return {
+      success: 0,
+      message: "PhonePe payments are currently under review. Please contact the administrator for assistance.",
+      error_code: failure.code,
+      error_stage: failure.operation
+   };
 
     let config;
     try {
