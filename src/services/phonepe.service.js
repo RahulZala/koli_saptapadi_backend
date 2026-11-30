@@ -2,6 +2,9 @@ const { randomUUID } = require("crypto");
 const env = require("../config/env");
 const subscriptionRepository = require("../repositories/subscription.repository");
 
+const PAYMENT_REVIEW_MESSAGE =
+  "PhonePe payments are currently under review. Please contact the administrator for assistance.";
+
 class PhonePeApiError extends Error {
   constructor(message, { code, httpStatus, operation, contentType }) {
     super(message);
@@ -172,13 +175,6 @@ class PhonePeService {
       return { success: 0, message: "Invalid plan" };
     }
 
-    return {
-      success: 0,
-      message: "PhonePe payments are currently under review. Please contact the administrator for assistance.",
-      error_code: failure.code,
-      error_stage: failure.operation
-   };
-
     let config;
     try {
       config = this.getConfig();
@@ -191,7 +187,7 @@ class PhonePeService {
       console.error("PhonePe configuration is unavailable:", failure);
       return {
         success: 0,
-        message: "PhonePe payments are currently under review. Please contact the administrator for assistance.",
+        message: PAYMENT_REVIEW_MESSAGE,
         error_code: failure.code,
         error_stage: failure.operation
       };
@@ -274,7 +270,7 @@ class PhonePeService {
         failure.code === "PHONEPE_NETWORK_ERROR";
       const userMessage = isTemporaryFailure
         ? "PhonePe is temporarily unavailable. Please wait a little and try again."
-        : `Unable to start PhonePe payment: ${error.message}`;
+        : PAYMENT_REVIEW_MESSAGE;
       console.error("PhonePe order creation failed:", failure);
       return {
         success: 0,

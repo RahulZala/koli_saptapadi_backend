@@ -147,7 +147,10 @@ async function run() {
   assert.strictEqual(rejected.success, 0);
   assert.strictEqual(rejected.error_code, "INVALID_CLIENT");
   assert.strictEqual(rejected.error_stage, "sdk_order");
-  assert.match(rejected.message, /Client credentials are invalid/);
+  assert.strictEqual(
+    rejected.message,
+    "PhonePe payments are currently under review. Please contact the administrator for assistance."
+  );
   assert(calls.some((call) => call[0] === "failPendingOrder"));
   orderFailure = null;
 
