@@ -32,7 +32,6 @@ class ProfileService {
     // 1. Basic Details
     if (
       row &&
-      isFlagTrue(row.is_verified) &&
       isNonEmpty(row.first_name) &&
       isNonEmpty(row.last_name) &&
       isNonEmpty(row.gender) &&
