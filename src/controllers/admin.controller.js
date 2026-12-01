@@ -3,6 +3,7 @@ const pool = require("../config/database");
 const env = require("../config/env");
 const whatsappService = require("../services/whatsapp.service");
 const adminNotificationService = require("../services/admin-notification.service");
+const notificationService = require("../services/notification.service");
 const cloudflareService = require("../services/cloudflare.service");
 const { optimizeImage } = require("../utils/imageOptimizer");
 const { randomBytes } = require("crypto");
@@ -576,6 +577,19 @@ class AdminController {
         );
         if (!rows.length) return res.status(404).json({ error: "User not found" });
 
+        try {
+          await notificationService.createAndSendNotification(
+            null,
+            id,
+            "Profile verification approved",
+            "Your identity documents have been verified. Your profile is marked as verified and your account has been successfully verified.",
+            "kyc_verified",
+            id
+          );
+        } catch (notificationErr) {
+          console.error("Could not send KYC verification notification:", notificationErr.message);
+        }
+
         return res.json({
           ok: true,
           message: "KYC approved and verified successfully. Complete verification is done.",
@@ -591,6 +605,19 @@ class AdminController {
         );
         if (!rows.length) return res.status(404).json({ error: "User not found" });
 
+        try {
+          await notificationService.createAndSendNotification(
+            null,
+            id,
+            "Profile verification removed",
+            "Your profile verification has been pending. Please contact support for further instructions.",
+            "kyc_unverified",
+            id
+          );
+        } catch (notificationErr) {
+          console.error("Could not send KYC unverification notification:", notificationErr.message);
+        }
+
         return res.json({
           ok: true,
           message: "KYC marked as unverified.",
@@ -599,21 +626,47 @@ class AdminController {
       }
 
       if (action === "reject") {
-        // Reject KYC: set is_verified=false, document=false and remove document records/URLs for user
+        // Reject KYC: mark documents false, and remove database and R2 files
         const [rows] = await pool.execute(
-          `UPDATE users SET is_verified = false, document = false WHERE id = $1 RETURNING id, is_verified, document`,
+          `UPDATE users SET is_verified = false, document = false, api_token = '' WHERE id = $1 RETURNING id, is_verified, document`,
           [id]
         );
         if (!rows.length) return res.status(404).json({ error: "User not found" });
 
-        // Delete/clear document records so URLs are removed from user
+        let documents = [];
         try {
+          const [documentRows] = await pool.execute(
+            `SELECT profile, front_image, back_image FROM user_document WHERE user_id = $1`,
+            [id]
+          );
+          documents = documentRows;
           await pool.execute(
             `DELETE FROM user_document WHERE user_id = $1`,
             [id]
           );
         } catch (docErr) {
           console.warn("Notice clearing user_document:", docErr.message);
+        }
+
+        for (const document of documents) {
+          await Promise.all([
+            cloudflareService.deleteAsset(document.profile),
+            cloudflareService.deleteAsset(document.front_image),
+            cloudflareService.deleteAsset(document.back_image)
+          ]);
+        }
+
+        try {
+          await notificationService.createAndSendNotification(
+            null,
+            id,
+            "Identity documents rejected",
+            "Your identity documents were rejected and removed. Please upload valid documents again for verification.",
+            "kyc_rejected",
+            id
+          );
+        } catch (notificationErr) {
+          console.error("Could not send KYC rejection notification:", notificationErr.message);
         }
 
         return res.json({

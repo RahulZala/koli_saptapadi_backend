@@ -18,7 +18,7 @@ class ReferralRepository {
   }
 
   generateRandomCode() {
-    return `${crypto.randomBytes(8).toString("hex").toUpperCase()}`;
+    return `${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
   }
 
   async getUserReferralCode(userId) {
