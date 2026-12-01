@@ -552,8 +552,17 @@ class AdminController {
 
       if (!rows.length) {
         return res.status(404).json({ error: "User not found" });
-      }
+      }else {
 
+        await notificationService.createAndSendNotification(
+            null,
+            id,
+            "Profile is disable",
+            "Your profile is disabled. Please contact support for further instructions.",
+            "admin_profile_disabled",
+            id
+          );
+        }      
       return res.json(rows[0]);
     } catch (err) {
       console.error("Admin updateUserStatus error:", err);

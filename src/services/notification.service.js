@@ -7,17 +7,17 @@ let accessTokenExpiresAt = 0;
 
 class NotificationService {
   async createAndSendNotification(senderId, receiverId, title, message, type, referenceId) {
-    const notificationId = await notificationRepository.createNotification(
-      senderId,
-      receiverId,
-      title,
-      message,
-      type,
-      referenceId
-    );
+    // const notificationId = await notificationRepository.createNotification(
+    //   senderId,
+    //   receiverId,
+    //   title,
+    //   message,
+    //   type,
+    //   referenceId
+    // );
 
     const pushResult = await this.sendPushNotification(receiverId, title, message);
-    return { notification_id: notificationId, ...pushResult };
+    return { ...pushResult };
   }
 
   async sendPushNotification(receiverId, title, message, imageUrl) {
