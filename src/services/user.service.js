@@ -13,6 +13,7 @@ class UserService {
     page = Math.max(1, parseInt(page, 10) || 1);
     const limit = PROFILE_PAGE_SIZE;
     const offset = (page - 1) * limit;
+    const searchTerm = typeof filters.search === "string" ? filters.search.trim() : "";
 
     const [userRows] = await pool.execute(
       "SELECT gender FROM users WHERE id = $1",
@@ -38,9 +39,28 @@ class UserService {
     // 2. Fetch user's shortlisted profile IDs
     const shortlistedIds = new Set(await shortlistRepository.getShortlistedIds(userId));
 
+    const discoveryExclusions = searchTerm
+      ? ""
+      : `
+        AND NOT EXISTS (
+          SELECT 1 FROM interests i
+          WHERE i.from_user = $3 AND i.to_user = u.id
+          AND (
+            i.status != 'rejected'
+            OR (i.status = 'rejected' AND i.created_at >= NOW() - INTERVAL '7 days')
+          )
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM profile_views pv
+          WHERE pv.user_id = $4 AND pv.viewed_user_id = u.id
+          AND pv.created_at >= NOW() - INTERVAL '7 days'
+        )
+      `;
+
     let sql = `
-      SELECT 
-        u.id, u.first_name, u.last_name, u.sub_caste, u.dob,
+      SELECT
+        u.id, 'KOLI ' || LPAD(u.id::text, 3, '0') AS profile_code,
+        u.first_name, u.last_name, u.sub_caste, u.dob,
         pd.height, pd.weight, pd.marital_status, pd.diet, pd.manglik,
         mp.occupation, mp.work_city, mp.highest_degree, mp.degree,
         ua.city_id, ua.district_id, ua.state_id, c.name AS city,
@@ -71,23 +91,39 @@ class UserService {
           WHERE (b.blocker_id = $2 AND b.blocked_id = u.id)
              OR (b.blocker_id = u.id AND b.blocked_id = $2)
         )
-        AND NOT EXISTS (
-          SELECT 1 FROM interests i
-          WHERE i.from_user = $3 AND i.to_user = u.id
-          AND (
-            i.status != 'rejected'
-            OR (i.status = 'rejected' AND i.created_at >= NOW() - INTERVAL '7 days')
-          )
-        )
-        AND NOT EXISTS (
-          SELECT 1 FROM profile_views pv
-          WHERE pv.user_id = $4 AND pv.viewed_user_id = u.id
-          AND pv.created_at >= NOW() - INTERVAL '7 days'
-        )
+        ${discoveryExclusions}
     `;
 
-    const params = [oppositeGender, userId, userId, userId];
-    let paramIndex = 5;
+    const params = searchTerm
+      ? [oppositeGender, userId]
+      : [oppositeGender, userId, userId, userId];
+    let paramIndex = params.length + 1;
+
+    if (searchTerm) {
+      const compactSearch = searchTerm.replace(/[\s-]/g, "");
+      const profileCodeMatch = /^KOLI(\d+)$/i.exec(compactSearch);
+
+      if (profileCodeMatch) {
+        const profileId = Number(profileCodeMatch[1]);
+        if (Number.isSafeInteger(profileId) && profileId > 0 && profileId <= 2147483647) {
+          sql += ` AND u.id = $${paramIndex}`;
+          params.push(profileId);
+          paramIndex++;
+        } else {
+          sql += " AND 1 = 0";
+        }
+      } else if (searchTerm.length >= 2 && !/^KOLI[\s-]/i.test(searchTerm)) {
+        sql += ` AND (
+          u.first_name ILIKE $${paramIndex}
+          OR u.last_name ILIKE $${paramIndex}
+          OR (u.first_name || ' ' || u.last_name) ILIKE $${paramIndex}
+        )`;
+        params.push(`%${searchTerm}%`);
+        paramIndex++;
+      } else {
+        sql += " AND 1 = 0";
+      }
+    }
 
     // Multi-attribute filter handlers
     if (filters.age_min) {
@@ -166,7 +202,11 @@ class UserService {
       paramIndex++;
     }
 
-    sql += ` ORDER BY md5(u.id::text || ':' || $2::text) LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+    const resultsOrder = searchTerm
+      ? "u.first_name, u.last_name, u.id"
+      : "md5(u.id::text || ':' || $2::text)";
+    sql += ` ORDER BY ${resultsOrder}
+      LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
     params.push(limit + 1, offset);
 
     let [rows] = await pool.execute(sql, params);
@@ -272,7 +312,7 @@ class UserService {
 
     let profiles = await enrichProfiles(rows);
 
-    if (profiles.length === 0 && page === 1) {
+    if (profiles.length === 0 && page === 1 && !searchTerm) {
       // Clear old profile views if no new profiles match (fallback refresh)
       await pool.execute("DELETE FROM profile_views WHERE user_id = $1", [userId]);
       const [retryRows] = await pool.execute(sql, params);

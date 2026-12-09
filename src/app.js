@@ -23,6 +23,7 @@ const kundliRoutes = require("./routes/kundli.routes");
 const referralRoutes = require("./routes/referral.routes");
 const supportRoutes = require("./routes/support.routes");
 const adminRoutes = require("./routes/admin.routes");
+const cronRoutes = require("./routes/cron.routes");
 
 const app = express();
 const isoDateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -51,6 +52,7 @@ app.use(routeAlias);
 
 // Mount Admin API Endpoints
 app.use("/api/admin", adminRoutes);
+app.use("/api/cron", cronRoutes);
 
 // Mount API Route Handlers (supporting both /api/calls and /api)
 const apiRoutes = [

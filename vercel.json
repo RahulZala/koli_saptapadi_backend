@@ -11,5 +11,16 @@
       "src": "/(.*)",
       "dest": "api/index.js"
     }
+  ],
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "src/assets/**"
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/birthday-notifications",
+      "schedule": "30 2 * * *"
+    }
   ]
 }

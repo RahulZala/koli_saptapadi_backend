@@ -4,6 +4,7 @@ const env = require("../config/env");
 const adminController = require("../controllers/admin.controller");
 const adminSupportController = require("../controllers/admin-support.controller");
 const adminMasterDataController = require("../controllers/admin-master-data.controller");
+const birthdayController = require("../controllers/birthday.controller");
 const upload = require("../middleware/upload");
 
 const router = express.Router();
@@ -84,6 +85,7 @@ router.post("/support/tickets/:id/reply", authenticateAdmin, adminSupportControl
 router.patch("/support/tickets/:id/status", authenticateAdmin, adminSupportController.updateStatus);
 router.post("/notifications/send", authenticateAdmin, adminController.sendNotification);
 router.post("/notifications/image", authenticateAdmin, upload.single("image"), adminController.uploadNotificationImage);
+router.post("/birthday-notifications/test", authenticateAdmin, birthdayController.testBirthdayNotification);
 router.get("/master-data", authenticateAdmin, adminMasterDataController.getMasterData);
 router.post("/master-data/:type", authenticateAdmin, adminMasterDataController.createEntry);
 router.patch("/master-data/:type/:id", authenticateAdmin, adminMasterDataController.updateEntry);

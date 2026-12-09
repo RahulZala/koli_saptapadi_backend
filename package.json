@@ -16,6 +16,8 @@
     "test:phonepe": "node scripts/test_phonepe.js",
     "test:otp-timezone": "node scripts/test_otp_timezone.js",
     "test:timezone-format": "node scripts/test_timezone_format.js",
+    "test:birthday": "node scripts/test_birthday_notifications.js",
+    "test:admin-new-member": "node scripts/test_new_member_notifications.js",
     "build": "node scripts/build.js"
   },
   "keywords": [

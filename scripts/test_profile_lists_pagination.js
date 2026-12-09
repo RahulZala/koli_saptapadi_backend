@@ -59,7 +59,9 @@ pool.execute = async (sql, params = []) => {
   }
   if (sql.includes("ORDER BY md5(u.id::text")) {
     captured.dashboard = params.slice(-2);
-    return [makeRows(params[params.length - 2]), null];
+    captured.dashboardSql = sql;
+    const offset = params[params.length - 1];
+    return [makeRows(params[params.length - 2], offset), null];
   }
   if (sql.includes("FROM user_shortlists s")) {
     captured.shortlists = params;
@@ -73,7 +75,24 @@ pool.execute = async (sql, params = []) => {
 };
 
 async function run() {
+  const firstDashboardPage = await userService.getDashboardProfiles(5, {}, 1);
+  const firstPageIds = firstDashboardPage.data.profiles.map((profile) => profile.id);
+  assert.strictEqual(firstPageIds.length, 10, "Dashboard must include opposite-gender profiles without preference matching");
+  assert.strictEqual(new Set(firstPageIds).size, firstPageIds.length, "A dashboard page must not repeat profiles");
+
   const dashboard = await userService.getDashboardProfiles(5, {}, 2, 25);
+  const secondPageIds = dashboard.data.profiles.map((profile) => profile.id);
+  assert.strictEqual(
+    firstPageIds.some((id) => secondPageIds.includes(id)),
+    false,
+    "Dashboard pages must not repeat profiles when the candidate set is unchanged"
+  );
+  assert.match(captured.dashboardSql, /SELECT\s+u\.id,/);
+  assert.match(captured.dashboardSql, /FROM users u/);
+  assert.doesNotMatch(captured.dashboardSql, /WITH candidate_profiles|FROM candidate_profiles/);
+  assert.match(captured.dashboardSql, /WHERE u\.gender = \$1/);
+  assert.doesNotMatch(captured.dashboardSql, /partner_preferences|age_min|age_max|preferred_/);
+  assert.match(captured.dashboardSql, /ORDER BY md5\(u\.id::text \|\| ':' \|\| \$2::text\)/);
   assert.deepStrictEqual(captured.dashboard, [11, 10], "Dashboard must cap pages at 10");
   assert.strictEqual(dashboard.data.limit, 10);
   assert.strictEqual(dashboard.data.profiles.length, 10);

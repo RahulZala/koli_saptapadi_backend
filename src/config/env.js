@@ -67,6 +67,7 @@ const env = {
   FIREBASE_CLIENT_EMAIL: process.env.FIREBASE_CLIENT_EMAIL || "",
   FIREBASE_PRIVATE_KEY: process.env.FIREBASE_PRIVATE_KEY ? process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n') : "",
   FCM_TEST_DEVICE_TOKEN: process.env.FCM_TEST_DEVICE_TOKEN || "",
+  CRON_SECRET: process.env.CRON_SECRET || "",
 
   // Meta Official WhatsApp API (Picdik Marketing)
   WHATSAPP_DEBUG: parseInt(process.env.WHATSAPP_DEBUG ?? "1", 10), // 0 = Live, 1 = Debug (suppress WP messages in local/debug)

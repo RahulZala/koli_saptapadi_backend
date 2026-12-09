@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1536" viewBox="0 0 1024 1536">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fffaf0"/>
+      <stop offset="1" stop-color="#f8e9d8"/>
+    </linearGradient>
+    <linearGradient id="maroon" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8f2638"/>
+      <stop offset="1" stop-color="#5a1527"/>
+    </linearGradient>
+    <radialGradient id="gold">
+      <stop offset="0" stop-color="#ffe89b"/>
+      <stop offset="1" stop-color="#d49b37"/>
+    </radialGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#552236" flood-opacity=".14"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1536" fill="url(#paper)"/>
+  <rect x="28" y="28" width="968" height="1480" rx="36" fill="none" stroke="#c59848" stroke-width="3"/>
+  <rect x="46" y="46" width="932" height="1444" rx="28" fill="none" stroke="#e5c987" stroke-width="1.5"/>
+
+  <g fill="#c94a50" opacity=".8">
+    <circle cx="92" cy="214" r="7"/><circle cx="162" cy="376" r="5"/><circle cx="900" cy="244" r="6"/>
+    <circle cx="843" cy="416" r="5"/><circle cx="118" cy="886" r="5"/><circle cx="920" cy="944" r="7"/>
+  </g>
+  <g fill="#d6a64c" opacity=".85">
+    <path d="M233 182l8 14 16 3-12 11 3 16-15-8-14 8 3-16-12-11 16-3z"/>
+    <path d="M786 178l7 13 14 3-10 10 2 14-13-7-13 7 3-14-11-10 15-3z"/>
+    <path d="M170 1008l7 13 15 3-11 10 3 15-14-8-13 8 3-15-11-10 15-3z"/>
+    <path d="M861 1088l6 12 14 2-10 10 2 14-12-7-13 7 2-14-10-10 14-2z"/>
+  </g>
+  <g fill="#7e2639" opacity=".45">
+    <circle cx="275" cy="292" r="4"/><circle cx="750" cy="326" r="4"/><circle cx="230" cy="856" r="4"/>
+    <circle cx="786" cy="862" r="4"/><circle cx="352" cy="1138" r="4"/><circle cx="685" cy="1114" r="4"/>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="150" y="92" width="724" height="1240" rx="46" fill="#fffdf8" stroke="#ead5ad" stroke-width="2"/>
+  </g>
+  <image href="{{LOGO_DATA_URI}}" x="416" y="130" width="192" height="214" preserveAspectRatio="xMidYMid meet"/>
+  <text x="512" y="376" text-anchor="middle" fill="#681d31" font-family="Georgia,serif" font-size="35" font-weight="700" letter-spacing="1.5">Koli Saptapadi</text>
+  <path d="M360 407h304" stroke="#d4a84e" stroke-width="2"/>
+  <circle cx="512" cy="407" r="6" fill="#d4a84e"/>
+
+  <text x="512" y="510" text-anchor="middle" fill="url(#maroon)" font-family="Georgia,serif" font-size="76" font-weight="700">Happy Birthday!</text>
+  <text x="512" y="598" text-anchor="middle" fill="#9d6c2c" font-family="Georgia,serif" font-size="30" font-style="italic">A day to celebrate you</text>
+  <text x="512" y="704" text-anchor="middle" fill="#692238" font-family="Georgia,serif" font-size="{{NAME_FONT_SIZE}}" font-weight="700">Dear {{USERNAME}}</text>
+  <path d="M322 739h380" stroke="#e4d1ad" stroke-width="2"/>
+  <text x="512" y="808" text-anchor="middle" fill="#54333a" font-family="Arial,sans-serif" font-size="34" font-weight="700">Wishing you a very Happy Birthday!</text>
+  <text x="512" y="876" text-anchor="middle" fill="#654b4a" font-family="Arial,sans-serif" font-size="27">May your special day be filled with</text>
+  <text x="512" y="916" text-anchor="middle" fill="#654b4a" font-family="Arial,sans-serif" font-size="27">happiness, good health, success and love.</text>
+
+  <g stroke="#b53f4d" stroke-width="3" fill="none" opacity=".8">
+    <path d="M223 334c-18-44-11-96 20-112 36-19 62 12 51 49-10 34-38 55-71 63z" fill="#c84b55"/>
+    <path d="M294 303c-6-40 8-77 37-81 32-4 44 26 26 53-16 25-38 36-63 28z" fill="#e1ae55" stroke="#ca9b43"/>
+    <path d="M802 326c18-44 11-96-20-112-36-19-62 12-51 49 10 34 38 55 71 63z" fill="#7b263a" stroke="#7b263a"/>
+    <path d="M730 302c6-40-8-77-37-81-32-4-44 26-26 53 16 25 38 36 63 28z" fill="#dc927b" stroke="#ca7969"/>
+    <path d="M223 334c18 20 24 48 19 78M294 303c-5 36 4 72 16 104M802 326c-18 20-24 48-19 78M730 302c5 36-4 72-16 104"/>
+  </g>
+
+  <g transform="translate(345 1000)">
+    <ellipse cx="166" cy="226" rx="190" ry="24" fill="#ead9c7"/>
+    <path d="M20 120h292v92H20z" rx="18" fill="#7d263a"/>
+    <path d="M44 76h244v66H44z" fill="#aa3b4a"/>
+    <path d="M78 40h176v54H78z" fill="#f2d89b"/>
+    <path d="M44 76c14 25 30 0 44 0s30 25 44 0 30 0 44 0 30 25 44 0 30 0 44 0 30 25 24 0" fill="none" stroke="#fff1d2" stroke-width="9"/>
+    <path d="M146 39V8M181 39V8M216 39V8" stroke="#b84a43" stroke-width="5"/>
+    <path d="M146 10c-12-16 12-22 0-38M181 10c-12-16 12-22 0-38M216 10c-12-16 12-22 0-38" fill="none" stroke="#dfa944" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="146" cy="-31" r="5" fill="#db564c"/><circle cx="181" cy="-31" r="5" fill="#db564c"/><circle cx="216" cy="-31" r="5" fill="#db564c"/>
+  </g>
+  <g transform="translate(214 1192)">
+    <rect x="0" y="34" width="96" height="104" rx="7" fill="#d7a24a"/>
+    <rect x="38" y="34" width="20" height="104" fill="#f6e2ae"/>
+    <path d="M48 34C4 18 18-11 41 13l7 21c-6-33 32-41 27-16-2 9-13 15-27 16z" fill="#a63749"/>
+    <rect x="540" y="44" width="112" height="94" rx="7" fill="#7c263a"/>
+    <rect x="586" y="44" width="20" height="94" fill="#e8c879"/>
+    <path d="M596 44c-44-16-30-45-7-21l7 21c-6-33 32-41 27-16-2 9-13 15-27 16z" fill="#d7a24a"/>
+  </g>
+
+  <text x="512" y="1410" text-anchor="middle" fill="#7a2639" font-family="Georgia,serif" font-size="28" font-style="italic">With Best Wishes,</text>
+  <text x="512" y="1450" text-anchor="middle" fill="#7a2639" font-family="Georgia,serif" font-size="30" font-weight="700">Koli Saptapadi Team</text>
+  <metadata data-user-id="{{USER_ID}}"/>
+</svg>

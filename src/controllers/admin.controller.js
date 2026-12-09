@@ -579,12 +579,28 @@ class AdminController {
       const { action } = req.body; // 'verify' | 'unverify' | 'reject'
 
       if (action === "verify") {
-        // Mark as verified & complete verification done
         const [rows] = await pool.execute(
-          `UPDATE users SET is_verified = true, document = true WHERE id = $1 RETURNING id, is_verified, document`,
+          `UPDATE users
+           SET is_verified = true, document = true
+           WHERE id = $1 AND is_verified IS DISTINCT FROM TRUE
+           RETURNING id, first_name, last_name, gender, is_verified, document`,
           [id]
         );
-        if (!rows.length) return res.status(404).json({ error: "User not found" });
+        if (!rows.length) {
+          const [existingUsers] = await pool.execute(
+            `UPDATE users
+             SET document = true
+             WHERE id = $1
+             RETURNING id, is_verified, document`,
+            [id]
+          );
+          if (!existingUsers.length) return res.status(404).json({ error: "User not found" });
+          return res.json({
+            ok: true,
+            message: "User is already verified.",
+            user: existingUsers[0]
+          });
+        }
 
         try {
           await notificationService.createAndSendNotification(
@@ -599,10 +615,25 @@ class AdminController {
           console.error("Could not send KYC verification notification:", notificationErr.message);
         }
 
+        let newMemberNotification = null;
+        try {
+          newMemberNotification = await adminNotificationService.sendNewMemberNotification(rows[0]);
+          if (newMemberNotification.success !== 1) {
+            console.warn("New-member notification was not sent:", newMemberNotification.message);
+          }
+        } catch (notificationErr) {
+          console.error("Could not send new-member notifications:", notificationErr.message);
+          newMemberNotification = {
+            success: 0,
+            message: "New-member notifications could not be sent"
+          };
+        }
+
         return res.json({
           ok: true,
           message: "KYC approved and verified successfully. Complete verification is done.",
-          user: rows[0]
+          user: rows[0],
+          new_member_notification: newMemberNotification
         });
       }
 

@@ -39,8 +39,13 @@ class NotificationService {
     }
   }
 
-  async sendFCMPushNotification(token, title, body, imageUrl) {
+  async sendFCMPushNotification(token, title, body, imageUrl, data = {}) {
     const accessToken = await this.getFirebaseAccessToken();
+    const stringData = Object.fromEntries(
+      Object.entries(data)
+        .filter(([, value]) => value !== undefined && value !== null)
+        .map(([key, value]) => [key, String(value)])
+    );
     const response = await fetch(
       `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/messages:send`,
       {
@@ -57,9 +62,13 @@ class NotificationService {
               body,
               ...(imageUrl ? { image: imageUrl } : {})
             },
+            ...(Object.keys(stringData).length ? { data: stringData } : {}),
             android: {
               notification: {
-                channel_id: "com.kolisaptpadi"
+                channel_id: "com.kolisaptpadi",
+                ...(stringData.type === "birthday"
+                  ? { click_action: "com.kolisaptapadi.OPEN_BIRTHDAY_GREETING" }
+                  : {})
               }
             }
           }
@@ -69,8 +78,20 @@ class NotificationService {
 
     if (!response.ok) {
       const details = await response.text();
-      throw new Error(`Firebase Cloud Messaging returned ${response.status}: ${details}`);
+      let firebaseErrorCode = "";
+      try {
+        const payload = JSON.parse(details);
+        firebaseErrorCode = payload.error?.details?.find((item) => item.errorCode)?.errorCode || "";
+      } catch {
+        firebaseErrorCode = "";
+      }
+      const error = new Error(`Firebase Cloud Messaging returned ${response.status}: ${details}`);
+      error.statusCode = response.status;
+      error.firebaseErrorCode = firebaseErrorCode;
+      throw error;
     }
+
+    return response.json();
   }
 
   async getFirebaseAccessToken() {

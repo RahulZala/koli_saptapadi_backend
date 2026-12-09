@@ -5,6 +5,8 @@ const userRepository = require("../repositories/user.repository");
 const privacyRepository = require("../repositories/privacy.repository");
 const blockRepository = require("../repositories/block.repository");
 const profileViewsRepository = require("../repositories/profile-views.repository");
+const birthdayNotificationRepository = require("../repositories/birthday-notification.repository");
+const { getDateInTimeZone } = require("../utils/birthday");
 
 class ProfileService {
   async getProfileCompletion(userId) {
@@ -350,6 +352,10 @@ class ProfileService {
     if (!profileData) {
       return { success: 0, message: "User not found" };
     }
+    profileData.birthday_greeting = await birthdayNotificationRepository.getGreetingForUser(
+      userId,
+      getDateInTimeZone()
+    );
     return { success: 1, data: profileData };
   }
 
