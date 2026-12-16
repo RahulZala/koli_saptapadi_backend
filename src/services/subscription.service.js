@@ -1,5 +1,5 @@
 const subscriptionRepository = require("../repositories/subscription.repository");
-const phonepeService = require("./phonepe.service");
+const razorpayService = require("./razorpay.service");
 
 class SubscriptionService {
   async getPlans() {
@@ -11,21 +11,21 @@ class SubscriptionService {
     if (!planId) {
       return { success: 0, message: "Invalid plan" };
     }
-    return await phonepeService.createOrder(userId, planId);
+    return await razorpayService.createOrder(userId, planId);
   }
 
-  async subscribePlan(userId, orderId) {
+  async subscribePlan(userId, orderId, paymentId, signature) {
     if (!orderId) {
       return { success: 0, message: "Order ID required" };
     }
-    return await phonepeService.verifyAndSubscribe(userId, orderId);
+    return await razorpayService.verifyAndSubscribe(userId, orderId, paymentId, signature);
   }
 
   async checkOrderStatus(userId, orderId) {
     if (!orderId) {
       return { success: 0, message: "Order ID required" };
     }
-    return await phonepeService.checkOrderStatus(userId, orderId);
+    return await razorpayService.checkOrderStatus(userId, orderId);
   }
 
   async cancelOrder(userId, orderId) {

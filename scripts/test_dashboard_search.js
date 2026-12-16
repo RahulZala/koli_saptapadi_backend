@@ -4,6 +4,7 @@ const blockRepository = require("../src/repositories/block.repository");
 const privacyRepository = require("../src/repositories/privacy.repository");
 const interestRepository = require("../src/repositories/interest.repository");
 const shortlistRepository = require("../src/repositories/shortlist.repository");
+const profileSuggestionNotificationService = require("../src/services/profile-suggestion-notification.service");
 const userService = require("../src/services/user.service");
 
 const originals = {
@@ -12,10 +13,13 @@ const originals = {
   ensureBlockTable: blockRepository.ensureTable,
   ensurePrivacyColumns: privacyRepository.ensureColumns,
   getShortlistedIds: shortlistRepository.getShortlistedIds,
-  getPairRequests: interestRepository.getPairRequests
+  getPairRequests: interestRepository.getPairRequests,
+  notifyForNewProfile: profileSuggestionNotificationService.notifyForNewProfile
 };
 
 const captured = [];
+const suggestionNotifications = [];
+let pairRequests = [];
 const profileRow = {
   id: 1,
   profile_code: "KOLI 001",
@@ -45,7 +49,10 @@ pool.query = async () => ({ rows: [] });
 blockRepository.ensureTable = async () => {};
 privacyRepository.ensureColumns = async () => {};
 shortlistRepository.getShortlistedIds = async () => [];
-interestRepository.getPairRequests = async () => [];
+interestRepository.getPairRequests = async () => pairRequests;
+profileSuggestionNotificationService.notifyForNewProfile = async (userId, profiles) => {
+  suggestionNotifications.push({ userId, profiles });
+};
 pool.execute = async (sql, params = []) => {
   if (sql.includes("SELECT gender FROM users")) {
     return [[{ gender: "Male" }], null];
@@ -87,6 +94,29 @@ async function run() {
   assert.match(shortQuery.sql, /AND 1 = 0/);
   assert.strictEqual(shortQueryResult.data.profiles.length, 0);
 
+  pairRequests = [{ id: 8, from_user: 5, to_user: profileRow.id, status: "accepted" }];
+  const dashboardResult = await userService.getDashboardProfiles(5, {}, 1);
+  const defaultQuery = captured[captured.length - 1];
+  assert.match(defaultQuery.sql, /i\.from_user = \$3/);
+  assert.match(defaultQuery.sql, /i\.status = 'pending'/);
+  assert.match(defaultQuery.sql, /i\.status = 'rejected' AND i\.created_at >= NOW\(\) - INTERVAL '7 days'/);
+  assert.doesNotMatch(defaultQuery.sql, /i\.status != 'rejected'/);
+  assert.match(defaultQuery.sql, /accepted_interest\.status = 'accepted'/);
+  assert.match(defaultQuery.sql, /LIMIT \$4 OFFSET \$5/);
+  assert.deepStrictEqual(
+    defaultQuery.params,
+    ["Female", 5, 5, 11, 0],
+    "Dashboard SQL parameters should be contiguous and match the placeholders"
+  );
+  assert.strictEqual(dashboardResult.data.profiles[0].relationship_status, "accepted");
+  assert.strictEqual(dashboardResult.data.profiles[0].can_send_request, false);
+  assert.strictEqual(suggestionNotifications.length, 1, "Normal first-page suggestions should trigger a push");
+  assert.strictEqual(suggestionNotifications[0].userId, 5);
+  assert.strictEqual(suggestionNotifications[0].profiles[0].id, profileRow.id);
+
+  await userService.getDashboardProfiles(5, {}, 2);
+  assert.strictEqual(suggestionNotifications.length, 1, "Later pages should not trigger another push");
+
   console.log("Dashboard profile search tests passed");
 }
 
@@ -102,4 +132,5 @@ run()
     privacyRepository.ensureColumns = originals.ensurePrivacyColumns;
     shortlistRepository.getShortlistedIds = originals.getShortlistedIds;
     interestRepository.getPairRequests = originals.getPairRequests;
+    profileSuggestionNotificationService.notifyForNewProfile = originals.notifyForNewProfile;
   });

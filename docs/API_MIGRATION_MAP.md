@@ -32,9 +32,9 @@ This document provides a detailed mapping between the original PHP file endpoint
 | `reject_intrest.php` | `POST /api/calls/reject_intrest` | `POST` | `interest.controller` -> `interestService.manageInterest` | Yes | Body (JSON) | `interests`, `notifications`, `users` |
 | `notification_list.php` | `POST /api/calls/notification_list` | `POST` | `notification.controller` -> `notificationService.getNotifications` | Yes | Body (JSON) | `notifications` |
 | `get_plan.php` | `POST /api/calls/get_plan` | `POST` | `subscription.controller` -> `subscriptionService.getPlans` | Yes | Body (JSON) | `subscription_plans` |
-| `create_order.php` | `POST /api/calls/create_order` | `POST` | `subscription.controller` -> `subscriptionService.createOrder` | Yes | Body (JSON) | PhonePe SDK order token, `subscription_plans`, `subscription_payments` |
-| N/A | `POST /api/calls/check_order_status` | `POST` | `subscription.controller` -> `subscriptionService.checkOrderStatus` | Yes | Body (JSON) | PhonePe order status, `subscription_payments`, `user_subscriptions` |
-| `subscribe_plan.php` | `POST /api/calls/subscribe_plan` | `POST` | `subscription.controller` -> `subscriptionService.subscribePlan` | Yes | Body (JSON) | `subscription_payments`, `subscription_plans`, `user_subscriptions` |
+| `create_order.php` | `POST /api/calls/create_order` | `POST` | `subscription.controller` -> `subscriptionService.createOrder` | Yes | Body (JSON) | Razorpay order, `subscription_plans`, `subscription_payments` |
+| N/A | `POST /api/calls/check_order_status` | `POST` | `subscription.controller` -> `subscriptionService.checkOrderStatus` | Yes | Body (JSON) | Razorpay order/payment status, `subscription_payments`, `user_subscriptions` |
+| `subscribe_plan.php` | `POST /api/calls/subscribe_plan` | `POST` | `subscription.controller` -> `subscriptionService.subscribePlan` | Yes | `{ "order_id": "...", "payment_id": "...", "signature": "..." }` | `subscription_payments`, `subscription_plans`, `user_subscriptions` |
 | `subscribe_history.php` | `POST /api/calls/subscribe_history` | `POST` | `subscription.controller` -> `subscriptionService.getPaymentHistory` | Yes | Body (JSON) | `subscription_payments`, `subscription_plans` |
 | `cancel_order.php` | `POST /api/calls/cancel_order` | `POST` | `subscription.controller` -> `subscriptionService.cancelOrder` | Yes | Body (JSON) | `subscription_payments` |
 | `get_states.php` | `GET/POST /api/calls/get_states` | `ALL` | `location.controller` -> `masterRepository.getStates` | No | Any | `states` |

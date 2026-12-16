@@ -5,6 +5,7 @@ const adminController = require("../controllers/admin.controller");
 const adminSupportController = require("../controllers/admin-support.controller");
 const adminMasterDataController = require("../controllers/admin-master-data.controller");
 const birthdayController = require("../controllers/birthday.controller");
+const marketingNotificationController = require("../controllers/marketing-notification.controller");
 const upload = require("../middleware/upload");
 
 const router = express.Router();
@@ -73,6 +74,8 @@ router.post("/auth/verify-otp", adminController.verifyOtp);
 // Admin Protected Routes
 router.get("/stats", authenticateAdmin, adminController.getStats);
 router.get("/users", authenticateAdmin, adminController.getUsers);
+router.get("/payments", authenticateAdmin, adminController.getPayments);
+router.post("/payments/manual", authenticateAdmin, adminController.addManualPayment);
 router.get("/users/:id", authenticateAdmin, adminController.getUserDetails);
 router.patch("/users/:id/status", authenticateAdmin, adminController.updateUserStatus);
 router.patch("/users/:id/kyc", authenticateAdmin, adminController.updateUserKyc);
@@ -83,6 +86,9 @@ router.get("/support/tickets", authenticateAdmin, adminSupportController.listTic
 router.get("/support/tickets/:id", authenticateAdmin, adminSupportController.getTicket);
 router.post("/support/tickets/:id/reply", authenticateAdmin, adminSupportController.reply);
 router.patch("/support/tickets/:id/status", authenticateAdmin, adminSupportController.updateStatus);
+router.post("/marketing/promotions/preview", authenticateAdmin, marketingNotificationController.preview);
+router.post("/marketing/promotions/send", authenticateAdmin, marketingNotificationController.send);
+router.post("/marketing/promotions/image", authenticateAdmin, upload.single("image"), marketingNotificationController.uploadImage);
 router.post("/notifications/send", authenticateAdmin, adminController.sendNotification);
 router.post("/notifications/image", authenticateAdmin, upload.single("image"), adminController.uploadNotificationImage);
 router.post("/birthday-notifications/test", authenticateAdmin, birthdayController.testBirthdayNotification);

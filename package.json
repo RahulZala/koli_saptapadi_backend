@@ -13,11 +13,15 @@
     "test:profile-views": "node scripts/test_profile_views_pagination.js",
     "test:profile-pagination": "node scripts/test_profile_lists_pagination.js",
     "test:admin-master-data": "node scripts/test_admin_master_data.js",
+    "test:admin-payments": "node scripts/test_admin_payments.js",
+    "test:razorpay": "node scripts/test_razorpay.js",
     "test:phonepe": "node scripts/test_phonepe.js",
     "test:otp-timezone": "node scripts/test_otp_timezone.js",
     "test:timezone-format": "node scripts/test_timezone_format.js",
     "test:birthday": "node scripts/test_birthday_notifications.js",
     "test:admin-new-member": "node scripts/test_new_member_notifications.js",
+    "test:marketing-promotions": "node scripts/test_promotional_notifications.js",
+    "test:profile-suggestion-notifications": "node scripts/test_profile_suggestion_notifications.js",
     "build": "node scripts/build.js"
   },
   "keywords": [
@@ -25,14 +29,13 @@
     "supabase",
     "postgresql",
     "cloudinary",
-    "phonepe",
+    "razorpay",
     "koli-api"
   ],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1136.0",
-    "@phonepe-pg/pg-sdk-node": "^2.0.6",
     "@vercel/analytics": "^2.0.1",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",

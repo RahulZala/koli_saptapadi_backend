@@ -259,6 +259,10 @@ CREATE TABLE IF NOT EXISTS subscription_payments (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Manual admin-recorded payments use the selected plan's database price and
+-- store the admin reference in gateway_transaction_id, applying subscription
+-- benefits in the same database transaction.
+
 -- 20. User Reports Table
 CREATE TABLE IF NOT EXISTS user_reports (
     id SERIAL PRIMARY KEY,

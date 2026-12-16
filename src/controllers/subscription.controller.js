@@ -22,8 +22,13 @@ class SubscriptionController {
 
   async subscribePlan(req, res, next) {
     try {
-      const { order_id } = req.body;
-      const result = await subscriptionService.subscribePlan(req.userId, order_id);
+      const { order_id, payment_id, signature } = req.body;
+      const result = await subscriptionService.subscribePlan(
+        req.userId,
+        order_id,
+        payment_id,
+        signature
+      );
       return res.status(200).json(result);
     } catch (err) {
       next(err);

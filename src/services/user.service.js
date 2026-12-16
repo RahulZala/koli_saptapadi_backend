@@ -4,6 +4,7 @@ const shortlistRepository = require("../repositories/shortlist.repository");
 const blockRepository = require("../repositories/block.repository");
 const privacyRepository = require("../repositories/privacy.repository");
 const interestRepository = require("../repositories/interest.repository");
+const profileSuggestionNotificationService = require("./profile-suggestion-notification.service");
 const { PROFILE_PAGE_SIZE } = require("../utils/pagination");
 
 class UserService {
@@ -46,14 +47,9 @@ class UserService {
           SELECT 1 FROM interests i
           WHERE i.from_user = $3 AND i.to_user = u.id
           AND (
-            i.status != 'rejected'
+            i.status = 'pending'
             OR (i.status = 'rejected' AND i.created_at >= NOW() - INTERVAL '7 days')
           )
-        )
-        AND NOT EXISTS (
-          SELECT 1 FROM profile_views pv
-          WHERE pv.user_id = $4 AND pv.viewed_user_id = u.id
-          AND pv.created_at >= NOW() - INTERVAL '7 days'
         )
       `;
 
@@ -66,7 +62,19 @@ class UserService {
         ua.city_id, ua.district_id, ua.state_id, c.name AS city,
         COALESCE(u.photo_privacy, 'public') AS photo_privacy,
         COALESCE(u.phone_visibility, 'on_accept') AS phone_visibility,
-        CASE WHEN COALESCE(u.photo_privacy, 'public') = 'public' THEN up.profile ELSE NULL END AS profile,
+        CASE
+          WHEN COALESCE(u.photo_privacy, 'public') = 'public'
+            OR EXISTS (
+              SELECT 1 FROM interests accepted_interest
+              WHERE accepted_interest.status = 'accepted'
+                AND (
+                  (accepted_interest.from_user = $2 AND accepted_interest.to_user = u.id)
+                  OR (accepted_interest.from_user = u.id AND accepted_interest.to_user = $2)
+                )
+            )
+          THEN up.profile
+          ELSE NULL
+        END AS profile,
         u.is_verified,
         EXISTS (
           SELECT 1
@@ -96,7 +104,7 @@ class UserService {
 
     const params = searchTerm
       ? [oppositeGender, userId]
-      : [oppositeGender, userId, userId, userId];
+      : [oppositeGender, userId, userId];
     let paramIndex = params.length + 1;
 
     if (searchTerm) {
@@ -312,13 +320,21 @@ class UserService {
 
     let profiles = await enrichProfiles(rows);
 
-    if (profiles.length === 0 && page === 1 && !searchTerm) {
-      // Clear old profile views if no new profiles match (fallback refresh)
-      await pool.execute("DELETE FROM profile_views WHERE user_id = $1", [userId]);
-      const [retryRows] = await pool.execute(sql, params);
-      hasMore = retryRows.length > limit;
-      profiles = await enrichProfiles(retryRows.slice(0, limit));
+    if (page === 1 && !searchTerm && profiles.length > 0) {
+      profileSuggestionNotificationService
+        .notifyForNewProfile(userId, profiles)
+        .catch((error) => {
+          console.warn(`[profile-suggestions] Notification failed for user ${userId}: ${error.message}`);
+        });
     }
+
+    // if (profiles.length === 0 && page === 1 && !searchTerm) {
+    //   // Clear old profile views if no new profiles match (fallback refresh)
+    //   await pool.execute("DELETE FROM profile_views WHERE user_id = $1", [userId]);
+    //   const [retryRows] = await pool.execute(sql, params);
+    //   hasMore = retryRows.length > limit;
+    //   profiles = await enrichProfiles(retryRows.slice(0, limit));
+    // }
 
     return {
       success: 1,

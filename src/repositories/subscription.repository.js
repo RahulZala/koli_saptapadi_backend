@@ -42,6 +42,62 @@ class SubscriptionRepository {
     );
   }
 
+  async createAdminManualPayment({ userId, planId, gatewayOrderId, transactionReference }) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const userResult = await client.query(
+        "SELECT id FROM users WHERE id = $1 AND is_active = true FOR UPDATE",
+        [userId]
+      );
+      if (!userResult.rows.length) {
+        await client.query("ROLLBACK");
+        return { error: "user_not_found" };
+      }
+
+      const planResult = await client.query(
+        "SELECT id, name, price, validity_days, profile_views FROM subscription_plans WHERE id = $1 FOR SHARE",
+        [planId]
+      );
+      const plan = planResult.rows[0];
+      if (!plan) {
+        await client.query("ROLLBACK");
+        return { error: "plan_not_found" };
+      }
+      if (!Number.isFinite(Number(plan.price)) || Number(plan.price) <= 0) {
+        await client.query("ROLLBACK");
+        return { error: "plan_not_paid" };
+      }
+
+      const paymentResult = await client.query(
+        `INSERT INTO subscription_payments
+           (user_id, plan_id, amount, gateway_order_id, gateway_transaction_id, payment_method, status)
+         VALUES ($1, $2, $3, $4, $5, 'online', 'success')
+         RETURNING id, user_id, plan_id, amount, gateway_order_id, gateway_transaction_id, payment_method, status, created_at`,
+        [userId, plan.id, plan.price, gatewayOrderId, transactionReference]
+      );
+      const subscription = await this.activateOrExtendSubscription(
+        userId,
+        plan.id,
+        plan.validity_days,
+        plan.profile_views,
+        client
+      );
+
+      await client.query("COMMIT");
+      return {
+        payment: paymentResult.rows[0],
+        plan_name: plan.name,
+        subscription
+      };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async getOrder(orderId, userId) {
     const [rows] = await pool.execute(
       "SELECT * FROM subscription_payments WHERE gateway_order_id = $1 AND user_id = $2",
@@ -87,39 +143,60 @@ class SubscriptionRepository {
     return rows;
   }
 
-  async activateOrExtendSubscription(userId, planId, validityDays, profileViews) {
-    const [subRows] = await pool.execute(
-      "SELECT * FROM user_subscriptions WHERE user_id = $1 AND is_active = 1 AND end_date >= CURRENT_DATE",
+  async activateOrExtendSubscription(userId, planId, validityDays, profileViews, database = pool) {
+    const parsedValidityDays = parseInt(validityDays, 10);
+    const parsedProfileViews = parseInt(profileViews, 10);
+    if (!Number.isSafeInteger(parsedValidityDays) || parsedValidityDays < 1 ||
+        !Number.isSafeInteger(parsedProfileViews) || parsedProfileViews < 0) {
+      throw new Error("Subscription plan benefits are invalid");
+    }
+
+    const subscriptionResult = await database.query(
+      "SELECT * FROM user_subscriptions WHERE user_id = $1 AND is_active = 1 AND end_date >= CURRENT_DATE FOR UPDATE",
       [userId]
     );
+    const subRows = subscriptionResult.rows;
 
     if (subRows.length > 0) {
       const activeSub = subRows[0];
       const today = new Date().toISOString().split("T")[0];
       const baseDateStr = activeSub.end_date > today ? activeSub.end_date : today;
       const baseDate = new Date(baseDateStr);
-      baseDate.setDate(baseDate.getDate() + parseInt(validityDays, 10));
+      baseDate.setDate(baseDate.getDate() + parsedValidityDays);
       const newEndDate = baseDate.toISOString().split("T")[0];
-      const newProfileViews = activeSub.remaining_interests + parseInt(profileViews, 10);
+      const newProfileViews = Number(activeSub.remaining_interests || 0) + parsedProfileViews;
 
-      await pool.execute(
+      await database.query(
         "UPDATE user_subscriptions SET end_date = $1, remaining_interests = $2 WHERE id = $3",
         [newEndDate, newProfileViews, activeSub.id]
       );
+      return {
+        id: activeSub.id,
+        end_date: newEndDate,
+        remaining_interests: newProfileViews
+      };
     } else {
       const startDate = new Date().toISOString().split("T")[0];
       const endDateObj = new Date();
-      endDateObj.setDate(endDateObj.getDate() + parseInt(validityDays, 10));
+      endDateObj.setDate(endDateObj.getDate() + parsedValidityDays);
       const endDate = endDateObj.toISOString().split("T")[0];
 
-      await pool.execute(
-        "INSERT INTO user_subscriptions (user_id, plan_id, start_date, end_date, remaining_interests, is_active) VALUES ($1, $2, $3, $4, $5, 1)",
-        [userId, planId, startDate, endDate, profileViews]
+      const inserted = await database.query(
+        `INSERT INTO user_subscriptions
+           (user_id, plan_id, start_date, end_date, remaining_interests, is_active)
+         VALUES ($1, $2, $3, $4, $5, 1)
+         RETURNING id`,
+        [userId, planId, startDate, endDate, parsedProfileViews]
       );
+      return {
+        id: inserted.rows[0]?.id,
+        end_date: endDate,
+        remaining_interests: parsedProfileViews
+      };
     }
   }
 
-  async completePhonePePayment({ merchantOrderId, userId, transactionId, paymentMethod }) {
+  async completeGatewayPayment({ merchantOrderId, userId, transactionId, paymentMethod }) {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
@@ -147,7 +224,7 @@ class SubscriptionRepository {
       );
       const plan = planResult.rows[0];
       if (!plan) {
-        throw new Error("Subscription plan not found for completed PhonePe payment");
+        throw new Error("Subscription plan not found for completed payment");
       }
 
       await client.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [userId]);
@@ -156,32 +233,13 @@ class SubscriptionRepository {
         [transactionId, paymentMethod, payment.id]
       );
 
-      const subscriptions = await client.query(
-        "SELECT * FROM user_subscriptions WHERE user_id = $1 AND is_active = 1 AND end_date >= CURRENT_DATE FOR UPDATE",
-        [userId]
+      await this.activateOrExtendSubscription(
+        userId,
+        plan.id,
+        plan.validity_days,
+        plan.profile_views,
+        client
       );
-      if (subscriptions.rows.length > 0) {
-        const activeSub = subscriptions.rows[0];
-        const today = new Date().toISOString().split("T")[0];
-        const baseDate = new Date(activeSub.end_date > today ? activeSub.end_date : today);
-        baseDate.setDate(baseDate.getDate() + parseInt(plan.validity_days, 10));
-        const endDate = baseDate.toISOString().split("T")[0];
-        const remainingInterests =
-          Number(activeSub.remaining_interests || 0) + parseInt(plan.profile_views, 10);
-        await client.query(
-          "UPDATE user_subscriptions SET end_date = $1, remaining_interests = $2 WHERE id = $3",
-          [endDate, remainingInterests, activeSub.id]
-        );
-      } else {
-        const startDate = new Date().toISOString().split("T")[0];
-        const endDateObj = new Date();
-        endDateObj.setDate(endDateObj.getDate() + parseInt(plan.validity_days, 10));
-        const endDate = endDateObj.toISOString().split("T")[0];
-        await client.query(
-          "INSERT INTO user_subscriptions (user_id, plan_id, start_date, end_date, remaining_interests, is_active) VALUES ($1, $2, $3, $4, $5, 1)",
-          [userId, plan.id, startDate, endDate, plan.profile_views]
-        );
-      }
 
       await client.query("COMMIT");
       return true;
@@ -191,6 +249,10 @@ class SubscriptionRepository {
     } finally {
       client.release();
     }
+  }
+
+  async completePhonePePayment(payment) {
+    return this.completeGatewayPayment(payment);
   }
 }
 

@@ -5,6 +5,7 @@ const whatsappService = require("../services/whatsapp.service");
 const adminNotificationService = require("../services/admin-notification.service");
 const notificationService = require("../services/notification.service");
 const cloudflareService = require("../services/cloudflare.service");
+const subscriptionRepository = require("../repositories/subscription.repository");
 const { optimizeImage } = require("../utils/imageOptimizer");
 const { randomBytes } = require("crypto");
 const sharp = require("sharp");
@@ -364,6 +365,8 @@ class AdminController {
           (SELECT count(DISTINCT user_id) FROM subscription_payments WHERE status IN (${PAID_SQL})${dateFilter})::int AS paid_users,
           (SELECT coalesce(sum(amount), 0) FROM subscription_payments WHERE status IN (${PAID_SQL})${dateFilter})::float AS revenue,
           (SELECT count(*) FROM subscription_payments WHERE status IN (${PAID_SQL})${dateFilter})::int AS revenue_transactions,
+          (SELECT count(*) FROM subscription_payments WHERE lower(status) = 'pending'${dateFilter})::int AS pending_payments,
+          (SELECT count(*) FROM subscription_payments WHERE lower(status) = 'failed'${dateFilter})::int AS failed_payments,
           (SELECT count(*) FROM user_reports WHERE true${dateFilter})::int AS reports
       `, params);
 
@@ -443,6 +446,145 @@ class AdminController {
     } catch (err) {
       console.error("Admin getUsers error:", err);
       return res.status(500).json({ error: "Failed to fetch users" });
+    }
+  }
+
+  async getPayments(req, res) {
+    const status = typeof req.query.status === "string" ? req.query.status.toLowerCase() : "all";
+    const statusValues = {
+      all: null,
+      success: PAID,
+      pending: ["pending"],
+      failed: ["failed"]
+    };
+    if (!Object.prototype.hasOwnProperty.call(statusValues, status)) {
+      return res.status(400).json({ error: "status must be all, success, pending, or failed" });
+    }
+
+    const rawPlanId = req.query.plan_id;
+    let planId = null;
+    if (rawPlanId !== undefined && rawPlanId !== "all") {
+      planId = typeof rawPlanId === "string" ? Number(rawPlanId) : NaN;
+      if (!Number.isSafeInteger(planId) || planId < 1) {
+        return res.status(400).json({ error: "plan_id must be a positive integer" });
+      }
+    }
+
+    const period = typeof req.query.period === "string" ? req.query.period : "all";
+    const supportedPeriods = ["all", "week", "month", "year", "custom"];
+    if (!supportedPeriods.includes(period)) {
+      return res.status(400).json({ error: "period must be all, week, month, year, or custom" });
+    }
+
+    const search = typeof req.query.search === "string" ? req.query.search.trim().slice(0, 100) : "";
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
+    const offset = (page - 1) * limit;
+    const where = [];
+    const params = [];
+
+    if (statusValues[status]) {
+      params.push(statusValues[status]);
+      where.push(`LOWER(p.status) = ANY($${params.length}::text[])`);
+    }
+    if (planId !== null) {
+      params.push(planId);
+      where.push(`p.plan_id = $${params.length}`);
+    }
+    if (search) {
+      params.push(`%${search}%`);
+      where.push(`(
+        u.id::text ILIKE $${params.length}
+        OR u.first_name ILIKE $${params.length}
+        OR u.last_name ILIKE $${params.length}
+        OR u.phone ILIKE $${params.length}
+        OR u.email ILIKE $${params.length}
+        OR p.gateway_order_id ILIKE $${params.length}
+        OR p.gateway_transaction_id ILIKE $${params.length}
+      )`);
+    }
+    if (period === "week") where.push("p.created_at >= now() - interval '7 days'");
+    if (period === "month") where.push("p.created_at >= date_trunc('month', CURRENT_DATE) AND p.created_at < date_trunc('month', CURRENT_DATE) + interval '1 month'");
+    if (period === "year") where.push("p.created_at >= date_trunc('year', CURRENT_DATE) AND p.created_at < date_trunc('year', CURRENT_DATE) + interval '1 year'");
+    if (period === "custom") {
+      const from = req.query.from;
+      const to = req.query.to;
+      if (!isValidDateOnly(from) || !isValidDateOnly(to) || from > to) {
+        return res.status(400).json({ error: "Custom filter dates must be valid YYYY-MM-DD values with from on or before to" });
+      }
+      params.push(from, to);
+      where.push(`p.created_at >= $${params.length - 1}::date AND p.created_at < ($${params.length}::date + interval '1 day')`);
+    }
+    params.push(limit, offset);
+
+    try {
+      const [rows] = await pool.execute(`
+        SELECT p.id, p.user_id, u.first_name, u.last_name, u.phone, u.email,
+               p.plan_id, sp.name AS plan_name, p.amount, p.status, p.payment_method,
+               p.gateway_order_id, p.gateway_transaction_id, p.created_at,
+               count(*) OVER()::int AS total
+        FROM subscription_payments p
+        LEFT JOIN users u ON u.id = p.user_id
+        LEFT JOIN subscription_plans sp ON sp.id = p.plan_id
+        ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+        ORDER BY p.created_at DESC NULLS LAST, p.id DESC
+        LIMIT $${params.length - 1} OFFSET $${params.length}
+      `, params);
+      return res.json({
+        payments: rows,
+        total: Number(rows[0]?.total || 0),
+        page,
+        limit
+      });
+    } catch (err) {
+      console.error("Admin getPayments error:", err);
+      return res.status(500).json({ error: "Failed to fetch payment records" });
+    }
+  }
+
+  async addManualPayment(req, res) {
+    const body = req.body || {};
+    const userId = Number(body.user_id);
+    const planId = Number(body.plan_id);
+    if (!Number.isSafeInteger(userId) || userId < 1) {
+      return res.status(400).json({ error: "user_id must be a positive integer" });
+    }
+    if (!Number.isSafeInteger(planId) || planId < 1) {
+      return res.status(400).json({ error: "plan_id must be a positive integer" });
+    }
+    if (body.confirm_payment_received !== true) {
+      return res.status(400).json({ error: "Confirm that payment has been received" });
+    }
+
+    const adminPhone = String(req.admin?.phone || "").replace(/\D/g, "");
+    if (adminPhone.length < 4) {
+      return res.status(403).json({ error: "Admin phone is unavailable for payment reference" });
+    }
+
+    const gatewayOrderId = `ADMIN-${Date.now()}-${randomBytes(8).toString("hex")}`;
+    try {
+      const result = await subscriptionRepository.createAdminManualPayment({
+        userId,
+        planId,
+        gatewayOrderId,
+        transactionReference: `ADMIN-${adminPhone.slice(-4)}`
+      });
+      if (result.error === "user_not_found") {
+        return res.status(404).json({ error: "Active customer not found" });
+      }
+      if (result.error === "plan_not_found") {
+        return res.status(404).json({ error: "Subscription plan not found" });
+      }
+      if (result.error === "plan_not_paid") {
+        return res.status(400).json({ error: "Manual payment requires a paid subscription plan" });
+      }
+      return res.status(201).json({
+        message: "Payment recorded and subscription benefits applied",
+        ...result
+      });
+    } catch (err) {
+      console.error("Admin addManualPayment error:", err);
+      return res.status(500).json({ error: "Failed to record payment" });
     }
   }
 

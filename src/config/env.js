@@ -1,5 +1,8 @@
 require("dotenv").config();
 
+const nodeEnvironment = String(process.env.NODE_ENV || "development").toLowerCase();
+const isProductionEnvironment = ["prod", "production"].includes(nodeEnvironment);
+
 const env = {
   // Application
   NODE_ENV: process.env.NODE_ENV || "development",
@@ -39,6 +42,15 @@ const env = {
   // Security & Document Verification
   VERIFICATION_STRICT_MODE: parseInt(process.env.VERIFICATION_STRICT_MODE || "1", 10),
   FACE_SIMILARITY_THRESHOLD: parseInt(process.env.FACE_SIMILARITY_THRESHOLD || "70", 10),
+
+  // Razorpay Payment Gateway
+  RAZORPAY_MODE: (process.env.RAZORPAY_MODE || (isProductionEnvironment ? "production" : "test")).toLowerCase(),
+  RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID || "",
+  RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET || "",
+  RAZORPAY_TEST_KEY_ID: process.env.RAZORPAY_TEST_KEY_ID || "",
+  RAZORPAY_TEST_KEY_SECRET: process.env.RAZORPAY_TEST_KEY_SECRET || "",
+  RAZORPAY_LIVE_KEY_ID: process.env.RAZORPAY_LIVE_KEY_ID || "",
+  RAZORPAY_LIVE_KEY_SECRET: process.env.RAZORPAY_LIVE_KEY_SECRET || "",
 
   // PhonePe Payment Gateway
   PHONEPE_MODE: (process.env.PHONEPE_MODE || "sandbox").toLowerCase(),

@@ -10,7 +10,7 @@ This repository contains the production-ready Node.js + Express.js backend migra
 
 > [!IMPORTANT]
 > **Android Backward Compatibility**: 
-> The Android application interacts with endpoints ending in `.php` or prefixed with `/calls/`. The Express app incorporates an automated `routeAlias` middleware (`src/middleware/routeAlias.js`) that normalizes `/api/calls/<endpoint>.php`, `/calls/<endpoint>`, and standard routes automatically. Payment checkout is an exception: the app must be updated to launch PhonePe checkout and submit the returned `order_id` for server verification.
+> The Android application interacts with endpoints ending in `.php` or prefixed with `/calls/`. The Express app incorporates an automated `routeAlias` middleware (`src/middleware/routeAlias.js`) that normalizes `/api/calls/<endpoint>.php`, `/calls/<endpoint>`, and standard routes automatically. Subscription checkout uses Razorpay: the server creates the order and verifies the checkout signature before activating a plan.
 
 > [!IMPORTANT]
 > **Cloudinary Image & Document Architecture**:
@@ -51,7 +51,7 @@ koli-express-api/
 │   │   ├── user.routes.js              # dashboard, report_user
 │   │   ├── profile.routes.js           # basic, family, physical, address, partner details
 │   │   ├── interest.routes.js          # send_intrest, manage_interest, reject_intrest
-│   │   ├── subscription.routes.js      # get_plan, PhonePe create_order/verification, history
+│   │   ├── subscription.routes.js      # get_plan, Razorpay order/verification, history
 │   │   ├── location.routes.js          # get_states, get_districts, get_cities, get_sub_castes
 │   │   ├── document.routes.js          # upload_document
 │   │   ├── image.routes.js             # manage_image, get_image
@@ -99,11 +99,9 @@ CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 
-PHONEPE_MODE=sandbox
-PHONEPE_SANDBOX_CLIENT_ID=your_sandbox_client_id
-PHONEPE_SANDBOX_CLIENT_SECRET=your_sandbox_client_secret
-PHONEPE_SANDBOX_CLIENT_VERSION=your_sandbox_client_version
-PHONEPE_SANDBOX_MERCHANT_ID=your_sandbox_merchant_id
+RAZORPAY_MODE=test
+RAZORPAY_KEY_ID=rzp_test_your_key_id
+RAZORPAY_KEY_SECRET=your_test_key_secret
 ```
 
 ### 3. Start Local Server
@@ -187,9 +185,9 @@ To switch your Android app from PHP to Express, update your API Base URL constan
 | `/api/calls/interest_profile` | `POST` | Yes | Get sent/received interest lists |
 | `/api/calls/notification_list` | `POST` | Yes | Get paginated notification list |
 | `/api/calls/get_plan` | `POST` | Yes | Get list of subscription plans |
-| `/api/calls/create_order` | `POST` | Yes | Create PhonePe Android SDK order and return order token |
-| `/api/calls/check_order_status` | `POST` | Yes | Verify PhonePe status and return success, failed, or pending |
-| `/api/calls/subscribe_plan` | `POST` | Yes | Legacy payment verification and subscription activation |
+| `/api/calls/create_order` | `POST` | Yes | Create a server-side Razorpay order for a membership plan |
+| `/api/calls/check_order_status` | `POST` | Yes | Verify Razorpay order/payment status and return success, failed, or pending |
+| `/api/calls/subscribe_plan` | `POST` | Yes | Verify Razorpay payment signature and activate the subscription |
 | `/api/calls/subscribe_history` | `POST` | Yes | Payment history |
 | `/api/calls/cancel_order` | `POST` | Yes | Cancel pending payment order |
 | `/api/calls/get_states` | `GET/POST` | No | Get states list |
