@@ -167,8 +167,8 @@ class SubscriptionRepository {
       const newProfileViews = Number(activeSub.remaining_interests || 0) + parsedProfileViews;
 
       await database.query(
-        "UPDATE user_subscriptions SET end_date = $1, remaining_interests = $2 WHERE id = $3",
-        [newEndDate, newProfileViews, activeSub.id]
+        "UPDATE user_subscriptions SET end_date = $1, remaining_interests = $2, plan_id = $3 WHERE id = $4",
+        [newEndDate, newProfileViews, planId,activeSub.id]
       );
       return {
         id: activeSub.id,
