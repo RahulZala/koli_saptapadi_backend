@@ -100,6 +100,14 @@ class ChatService {
       return { success: 0, message: "Limit must be between 1 and 100" };
     }
 
+    const activeSub = await interestRepository.getActiveSubscription(userId);
+    if (!activeSub) {
+      return {
+        success: 0,
+        message: "Your subscription plan is inactive or expired. Please purchase a plan to access conversations."
+      };
+    }
+
     // 1. Safety Ban Check: Banned only between this reported pair
     const isReported = await userRepository.isReportedBetween(userId, otherUserId);
     if (isReported) {
@@ -139,6 +147,13 @@ class ChatService {
   async getConversations(userId) {
     await userRepository.ensureReportTable();
     await blockRepository.ensureTable();
+    const activeSub = await interestRepository.getActiveSubscription(userId);
+    if (!activeSub) {
+      return {
+        success: 0,
+        message: "Your subscription plan is inactive or expired. Please purchase a plan to access conversations."
+      };
+    }
     const conversations = await chatRepository.getConversations(userId);
     return {
       success: 1,

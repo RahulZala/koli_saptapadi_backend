@@ -239,7 +239,7 @@ class ProfileRepository {
     let plan = null;
     let isExpired = true;
     let canView = true;
-    let needsUpgrade = true;
+    let needsUpgrade = false;
 
     if (planRow) {
       const today = new Date().toISOString().split("T")[0];
