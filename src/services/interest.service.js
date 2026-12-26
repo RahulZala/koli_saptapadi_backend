@@ -63,6 +63,9 @@ class InterestService {
       if (!interestId) return { success: 0, message: "Request ID is required" };
       const status = action === "accept" ? "accepted" : "rejected";
       const updated = await interestRepository.respondToInterest(interestId, fromUserId, status);
+      if (updated?.error) {
+        return { success: 0, message: updated.error };
+      }
       if (!updated) {
         return { success: 0, message: "Only the recipient can respond to a pending request" };
       }

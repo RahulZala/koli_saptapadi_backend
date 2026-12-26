@@ -238,7 +238,7 @@ class ProfileRepository {
 
     let plan = null;
     let isExpired = true;
-    let canView = false;
+    let canView = true;
     let needsUpgrade = true;
 
     if (planRow) {

@@ -120,17 +120,34 @@ class InterestRepository {
         return { error: "You cannot send another request to this profile" };
       }
 
+      const activeSubscription = await client.query(
+        `SELECT id, remaining_interests
+         FROM user_subscriptions
+         WHERE user_id = $1 AND is_active = 1 AND end_date >= CURRENT_DATE
+         ORDER BY id DESC
+         LIMIT 1
+         FOR UPDATE`,
+        [fromUser]
+      );
+      if (!activeSubscription.rows || activeSubscription.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return { error: "Your subscription is inactive or expired. Please purchase or renew a plan." };
+      }
+      if (Number(activeSubscription.rows[0].remaining_interests || 0) <= 0) {
+        await client.query("ROLLBACK");
+        return { error: "Your interest limit has been reached" };
+      }
+
       const subscription = await client.query(
         `UPDATE user_subscriptions
          SET remaining_interests = remaining_interests - 1
-         WHERE user_id = $1 AND is_active = 1 AND end_date >= CURRENT_DATE
-           AND remaining_interests > 0
+         WHERE id = $1 AND remaining_interests > 0
          RETURNING id`,
-        [fromUser]
+        [activeSubscription.rows[0].id]
       );
       if (!subscription.rows || subscription.rows.length === 0) {
         await client.query("ROLLBACK");
-        return { error: "Subscription required or interest limit exceeded" };
+        return { error: "Your interest limit has been reached" };
       }
 
       const inserted = await client.query(
@@ -199,6 +216,21 @@ class InterestRepository {
       if (blocked.rows && blocked.rows.length > 0) {
         await client.query("ROLLBACK");
         return null;
+      }
+      if (status === "accepted" || status === "rejected") {
+        const activeSubscription = await client.query(
+          `SELECT id
+           FROM user_subscriptions
+           WHERE user_id = $1 AND is_active = 1 AND end_date >= CURRENT_DATE
+           ORDER BY id DESC
+           LIMIT 1
+           FOR UPDATE`,
+          [receiverId]
+        );
+        if (!activeSubscription.rows || activeSubscription.rows.length === 0) {
+          await client.query("ROLLBACK");
+          return { error: "Your subscription is inactive or expired. Please purchase or renew a plan." };
+        }
       }
       const updated = await client.query(
         `UPDATE interests SET status = $1, response_at = CURRENT_TIMESTAMP
